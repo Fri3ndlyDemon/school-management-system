@@ -28,4 +28,21 @@ document.addEventListener("DOMContentLoaded", function () {
             history.replaceState(null, "", "?tab=" + encodeURIComponent(link.dataset.target.replace("tab-", "")));
         });
     });
+
+    // resources form: show the file picker or the link box
+    var kindRadios = document.querySelectorAll('input[name="kind"]');
+    var fileBox = document.getElementById("resrc-file-box");
+    var linkBox = document.getElementById("resrc-link-box");
+    var linkInput = document.getElementById("resrc-link");
+    function syncKind() {
+        var checked = document.querySelector('input[name="kind"]:checked');
+        var isLink = checked && checked.value === "link";
+        if (fileBox) fileBox.hidden = isLink;
+        if (linkBox) linkBox.hidden = !isLink;
+        if (linkInput) linkInput.required = !!isLink;
+    }
+    if (kindRadios.length && fileBox && linkBox) {
+        kindRadios.forEach(function (r) { r.addEventListener("change", syncKind); });
+        syncKind();
+    }
 });

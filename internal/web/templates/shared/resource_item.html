@@ -1,0 +1,1 @@
+{{define "resource-item"}}{{if eq .Kind "link"}}<a href="{{.LinkURL}}" target="_blank" rel="noopener noreferrer">{{.Title}}</a> <span class="tag">link</span>{{else}}<a href="/resources/{{.ID}}/download">{{.Title}}</a> <span class="muted">({{.FileName}}{{if .Size}}, {{.Size}}{{end}})</span>{{end}}{{if .Description}}<div class="muted pre">{{.Description}}</div>{{end}}{{end}}

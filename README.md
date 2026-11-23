@@ -31,15 +31,25 @@ for today and the next 7 days, so new schedules or changed proxy pools are picke
 
 ## What each role can do
 
-- **Admin**: users, courses, enrollments, schedule, leaves and proxy overview, official announcements.
+- **Admin**: users, courses, enrollments, schedule, leaves and proxy overview, official announcements,
+  read-only list of all shared resources.
 - **Teacher**: post assignments (students are notified and it is posted in the Updates channel),
-  take attendance from a class list, enter exam results, see own schedule and proxy duties.
-- **Student**: assignments, timetable with substitute teachers, attendance, results, notifications.
+  take attendance from a class list, enter exam results, share files or links with a course
+  (Resources tab), see own schedule and proxy duties.
+- **Student**: assignments, timetable with substitute teachers, attendance, results, course resources, notifications.
 - **Everyone**: notifications, change password, chat channels
   (General: everyone; Official and Updates: teachers and admins only).
+
+## Resources
+
+Teachers can upload a file (max 10 MB: pdf, doc, docx, ppt, pptx, xls, xlsx, txt, png, jpg, zip) or share a web link.
+Files are stored in `uploads/resources/` under random names and are only served through a login check:
+the uploader, a teacher covering that course today, enrolled students, and admins. Everyone else gets a 404.
+Downloads are always sent as attachments. Add `uploads/` to `.gitignore` and include it in your backups.
 
 ## Notes
 
 - Letter grades come from one function, `letterGrade` in `internal/service/teacher_service.go`.
 - The login cookie is HttpOnly and SameSite=Lax. Set `COOKIE_SECURE=true` behind HTTPS.
+- Template files are registered by their path (for example `student/channels.html`), so two files with the same name in different folders can no longer override each other.
 - Not included yet: assignment submissions, editing or deactivating users, password reset by email, automated tests.

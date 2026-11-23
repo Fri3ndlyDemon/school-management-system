@@ -45,6 +45,7 @@ func main() {
 	teacherRepo := repository.NewTeacherRepository(db)
 	studentRepo := repository.NewStudentRepository(db)
 	chatRepo := repository.NewChatRepository(db)
+	resourceRepo := repository.NewResourceRepository(db)
 
 	// services
 	authService := service.NewAuthService(cfg.JWTSecret)
@@ -56,6 +57,7 @@ func main() {
 	proxyEngine := service.NewProxyEngine(db, notifier)
 	teacherService := service.NewTeacherService(teacherRepo, chatService, notifier)
 	studentService := service.NewStudentService(studentRepo)
+	resourceService := service.NewResourceService(resourceRepo, teacherRepo, notifier, "uploads/resources")
 
 	if cfg.AdminEmail != "" && cfg.AdminPassword != "" {
 		if err := userService.EnsureAdmin(cfg.AdminName, cfg.AdminEmail, cfg.AdminPassword); err != nil {
@@ -65,11 +67,12 @@ func main() {
 
 	// handlers
 	authHandler := handler.NewAuthHandler(authService, userService, render, cfg.CookieSecure)
-	dashboardHandler := handler.NewDashboardHandler(render, userService, adminService, teacherService, studentService, notifier)
+	dashboardHandler := handler.NewDashboardHandler(render, userService, adminService, teacherService, studentService, notifier, resourceService)
 	adminHandler := handler.NewAdminHandler(userService, adminService, scheduleService, proxyEngine, chatService, notifier)
 	teacherHandler := handler.NewTeacherHandler(teacherService)
 	chatHandler := handler.NewChatHandler(chatService, render)
 	commonHandler := handler.NewCommonHandler(userService, notifier)
+	resourceHandler := handler.NewResourceHandler(resourceService)
 
 	auth := middleware.AuthMiddleware(authService)
 	guard := func(h http.HandlerFunc, roles ...string) http.Handler {
@@ -94,6 +97,7 @@ func main() {
 	mux.Handle("POST /channels/message", guard(chatHandler.Post, everyone...))
 	mux.Handle("POST /api/notifications/read", guard(commonHandler.MarkNotificationsRead, everyone...))
 	mux.Handle("POST /api/account/password", guard(commonHandler.ChangePassword, everyone...))
+	mux.Handle("GET /resources/{id}/download", guard(resourceHandler.Download, everyone...))
 
 	// --- admin ---
 	mux.Handle("POST /api/admin/onboarding", guard(adminHandler.HandleOnboarding, "admin"))
@@ -109,6 +113,8 @@ func main() {
 	mux.Handle("POST /api/teacher/assignments", guard(teacherHandler.HandleCreateAssignment, "teacher"))
 	mux.Handle("POST /api/teacher/attendance", guard(teacherHandler.HandleMarkAttendance, "teacher"))
 	mux.Handle("POST /api/teacher/results", guard(teacherHandler.HandleAddResult, "teacher"))
+	mux.Handle("POST /api/teacher/resources", guard(resourceHandler.Add, "teacher"))
+	mux.Handle("POST /api/teacher/resources/delete", guard(resourceHandler.Delete, "teacher"))
 
 	srv := &http.Server{
 		Addr:              cfg.ServerAddress,

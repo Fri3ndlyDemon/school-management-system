@@ -1,0 +1,12 @@
+{{define "admin-resources"}}
+<h3>All Shared Resources</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Course</th><th>Resource</th><th>Shared by</th><th>Date</th></tr></thead>
+    <tbody>
+    {{range .Resources}}<tr><td>{{.CourseCode}}</td><td>{{template "resource-item" .}}</td><td>{{.UploaderName}}</td><td>{{.CreatedAt}}</td></tr>
+    {{else}}<tr><td colspan="4" class="muted">No resources have been shared yet.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
+{{end}}

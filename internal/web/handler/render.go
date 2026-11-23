@@ -2,10 +2,12 @@ package handler
 
 import (
 	"bytes"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -30,9 +32,21 @@ func NewRenderer(dir string) (*Renderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	t, err := template.New("").ParseFiles(files...)
-	if err != nil {
-		return nil, err
+	// each file is registered under its path relative to dir (for example "student/channels.html"),
+	// so two files with the same base name can never overwrite each other
+	t := template.New("")
+	for _, f := range files {
+		body, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		rel, err := filepath.Rel(dir, f)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := t.New(filepath.ToSlash(rel)).Parse(string(body)); err != nil {
+			return nil, fmt.Errorf("%s: %w", rel, err)
+		}
 	}
 	return &Renderer{t: t}, nil
 }

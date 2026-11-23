@@ -11,17 +11,19 @@ import (
 )
 
 type DashboardHandler struct {
-	render   *Renderer
-	users    *service.UserService
-	admin    *service.AdminService
-	teachers *service.TeacherService
-	students *service.StudentService
-	notifier *service.NotificationService
+	render    *Renderer
+	users     *service.UserService
+	admin     *service.AdminService
+	teachers  *service.TeacherService
+	students  *service.StudentService
+	notifier  *service.NotificationService
+	resources *service.ResourceService
 }
 
 func NewDashboardHandler(render *Renderer, users *service.UserService, admin *service.AdminService,
-	teachers *service.TeacherService, students *service.StudentService, notifier *service.NotificationService) *DashboardHandler {
-	return &DashboardHandler{render: render, users: users, admin: admin, teachers: teachers, students: students, notifier: notifier}
+	teachers *service.TeacherService, students *service.StudentService, notifier *service.NotificationService,
+	resources *service.ResourceService) *DashboardHandler {
+	return &DashboardHandler{render: render, users: users, admin: admin, teachers: teachers, students: students, notifier: notifier, resources: resources}
 }
 
 // DashboardData is everything the dashboard template can show; only the part for the user's role is filled.
@@ -30,6 +32,7 @@ type DashboardData struct {
 
 	Unread        int
 	Notifications []models.Notification
+	Resources     []models.ResourceRow
 
 	// admin
 	Users, Teachers, Students []models.UserLite
@@ -101,6 +104,8 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 		check(err)
 		data.ProxyDuties, err = h.admin.ProxyDuties()
 		check(err)
+		data.Resources, err = h.resources.All()
+		check(err)
 
 	case "teacher":
 		data.MyCourses, err = h.teachers.Courses(uid)
@@ -111,6 +116,8 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 		check(err)
 		data.MyAssignments, err = h.teachers.Assignments(uid)
 		check(err)
+		data.Resources, err = h.resources.ByUploader(uid)
+		check(err)
 
 	case "student":
 		data.Student, err = h.students.Dashboard(uid)
@@ -118,6 +125,8 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 		if data.Student == nil {
 			data.Student = &service.StudentDashboard{}
 		}
+		data.Resources, err = h.resources.ForStudent(uid)
+		check(err)
 	}
 
 	if failed && data.Err == "" {

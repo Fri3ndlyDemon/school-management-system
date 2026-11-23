@@ -20,6 +20,12 @@
 - Student: assignments, timetable with substitutes, attendance percentage over all records.
 - Notifications panel, change password, shared stylesheet.
 
+## Added later: resources
+- New migration `005_resources.sql`, `resource_repository.go`, `resource_service.go`, `resource_handler.go`.
+- New templates: `teacher/resources.html`, `student/resources.html`, `admin/resources.html`, `shared/resource_item.html`.
+- Changed to wire it in: `cmd/server/main.go`, `dashboard_handler.go`, `templates/dashboard.html`, `static/js/dashboard.js`.
+- `render.go` now registers each template under its path, which fixes the "same file name in two folders" problem (the broken Chat page). `auth_handler.go` uses `auth/login.html` because of it.
+
 ## Files to delete from your repo
 - `internal/web/handler/student_handler.go`
 - `internal/web/static/attendance.js` (moved to `internal/web/static/js/attendance.js`)

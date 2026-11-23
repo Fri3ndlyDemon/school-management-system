@@ -35,7 +35,7 @@ func (h *AuthHandler) LoginPage(w http.ResponseWriter, r *http.Request) {
 	case "server":
 		msg = "Something went wrong. Please try again."
 	}
-	h.render.Render(w, "login.html", struct{ Msg string }{msg})
+	h.render.Render(w, "auth/login.html", struct{ Msg string }{msg})
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
