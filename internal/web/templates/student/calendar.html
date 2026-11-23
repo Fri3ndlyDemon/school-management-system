@@ -1,47 +1,34 @@
-{{define "student-calendar-content"}}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Student - Academic Calendar & Schedules</title>
-</head>
-<body>
-    <div class="container">
-        <h2>Academic Calendar & Routine</h2>
+{{define "student-calendar"}}
+<h3>My Courses</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Code</th><th>Title</th><th>Teacher</th></tr></thead>
+    <tbody>
+    {{range .Student.Courses}}<tr><td>{{.Code}}</td><td>{{.Title}}</td><td>{{if .TeacherName}}{{.TeacherName}}{{else}}-{{end}}</td></tr>
+    {{else}}<tr><td colspan="3" class="muted">You are not enrolled in any course yet.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
 
-        <h3>Class Schedules</h3>
-        <table>
-            <thead>
-                <tr>
-                    <th>Day</th>
-                    <th>Time</th>
-                    <th>Room</th>
-                </tr>
-            </thead>
-            <tbody>
-                {{range .Schedules}}
-                <tr>
-                    <td>{{.DayOfWeek}}</td>
-                    <td>{{.StartTime}} - {{.EndTime}}</td>
-                    <td>{{.Room}}</td>
-                </tr>
-                {{else}}
-                <tr>
-                    <td colspan="3" style="text-align: center; color: #777;">No active schedules assigned.</td>
-                </tr>
-                {{end}}
-            </tbody>
-        </table>
+<h3 class="section-gap">Weekly Timetable</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Teacher</th><th>Room</th></tr></thead>
+    <tbody>
+    {{range .Student.Schedules}}<tr><td>{{.DayOfWeek}}</td><td>{{.StartTime}} - {{.EndTime}}</td><td>{{.CourseCode}}</td><td>{{.TeacherName}}</td><td>{{.Room}}</td></tr>
+    {{else}}<tr><td colspan="5" class="muted">No classes scheduled yet.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
 
-        <h3>Institutional Timeline</h3>
-        <ul style="padding-left: 20px; color: #555; line-height: 1.8;">
-            <li><strong>Midterm Examinations:</strong> Mid-November</li>
-            <li><strong>Final Submissions:</strong> End of December</li>
-        </ul>
-
-        <a href="/dashboard" class="nav-link">Go back to dashboard</a>
-    </div>
-</body>
-</html>
+<h3 class="section-gap">Upcoming Substitute Teachers</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Date</th><th>Time</th><th>Course</th><th>Room</th><th>Taken by</th></tr></thead>
+    <tbody>
+    {{range .Student.Substitutions}}<tr><td>{{.Date}}</td><td>{{.StartTime}} - {{.EndTime}}</td><td>{{.CourseCode}}</td><td>{{.Room}}</td><td>{{.ProxyName}}</td></tr>
+    {{else}}<tr><td colspan="5" class="muted">No substitutions coming up.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
 {{end}}

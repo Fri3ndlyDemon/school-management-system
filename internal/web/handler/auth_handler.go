@@ -1,129 +1,87 @@
 package handler
 
 import (
-	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
-	"school-management-system/internal/service"
 	"time"
+
+	"school-management-system/internal/service"
 )
 
 type AuthHandler struct {
-	AuthService *service.AuthService
+	auth         *service.AuthService
+	users        *service.UserService
+	render       *Renderer
+	secureCookie bool
 }
 
-func NewAuthHandler(authService *service.AuthService) *AuthHandler {
-	return &AuthHandler{
-		AuthService: authService,
-	}
+func NewAuthHandler(auth *service.AuthService, users *service.UserService, render *Renderer, secureCookie bool) *AuthHandler {
+	return &AuthHandler{auth: auth, users: users, render: render, secureCookie: secureCookie}
 }
 
-// holds input data for new registration
-type RegisterRequest struct {
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Role     string `json:"role"`
-}
-
-// holds input data for login
-type LoginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-// holds output data for login response
-type LoginResponse struct {
-	Token string `json:"token"`
-}
-
-// user registration handler
-func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
+func (h *AuthHandler) LoginPage(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie("token"); err == nil {
+		if _, err := h.auth.ValidateJWT(c.Value); err == nil {
+			http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+			return
+		}
 	}
 
-	var req RegisterRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request payload", http.StatusBadRequest)
-		return
+	msg := ""
+	switch r.URL.Query().Get("error") {
+	case "1":
+		msg = "Invalid email or password."
+	case "server":
+		msg = "Something went wrong. Please try again."
 	}
-
-	// password hashing
-	hashedPassword, err := h.AuthService.HashPassword(req.Password)
-	if err != nil {
-		http.Error(w, "Failed to process password", http.StatusInternalServerError)
-		return
-	}
-
-	err = h.AuthService.CreateUser(req.Name, req.Email, hashedPassword, req.Role)
-	if err != nil {
-		http.Error(w, "Failed to create user (email might already exist)", http.StatusBadRequest)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{"message": "User registered successfully"})
+	h.render.Render(w, "login.html", struct{ Msg string }{msg})
 }
 
-// login handler
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	if !parseForm(w, r) {
 		return
 	}
 
-	var email, password string
-
-	if r.Header.Get("Content-Type") == "application/json" {
-		var req LoginRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "Invalid request payload", http.StatusBadRequest)
+	user, err := h.users.Authenticate(r.FormValue("email"), r.FormValue("password"))
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidCredentials) {
+			http.Redirect(w, r, "/login?error=1", http.StatusSeeOther)
 			return
 		}
-		email = req.Email
-		password = req.Password
-	} else {
-		if err := r.ParseForm(); err != nil {
-			http.Error(w, "Invalid request payload", http.StatusBadRequest)
-			return
-		}
-		email = r.FormValue("email")
-		password = r.FormValue("password")
+		log.Printf("login failed: %v", err)
+		http.Redirect(w, r, "/login?error=server", http.StatusSeeOther)
+		return
 	}
 
-	user, err := h.AuthService.GetUserByEmail(email)
+	token, err := h.auth.GenerateJWT(user.ID, user.Name, user.Role)
 	if err != nil {
-		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+		log.Printf("token generation failed: %v", err)
+		http.Redirect(w, r, "/login?error=server", http.StatusSeeOther)
 		return
 	}
 
-	match := h.AuthService.CheckPasswordHash(password, user.PasswordHash)
-	if !match {
-		http.Error(w, "Invalid credentials", http.StatusUnauthorized)
-		return
-	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     "token",
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   h.secureCookie,
+		SameSite: http.SameSiteLaxMode,
+		Expires:  time.Now().Add(service.TokenLifetime),
+	})
+	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+}
 
-	token, err := h.AuthService.GenerateJWT(user.ID, user.Name, user.Role)
-	if err != nil {
-		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
-		return
-	}
-
-	if r.Header.Get("Content-Type") != "application/json" {
-		http.SetCookie(w, &http.Cookie{
-			Name:     "token",
-			Value:    token,
-			Path:     "/",
-			HttpOnly: true,
-			Expires:  time.Now().Add(24 * time.Hour),
-		})
-
-		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(LoginResponse{Token: token})
+func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "token",
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   h.secureCookie,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1,
+	})
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }

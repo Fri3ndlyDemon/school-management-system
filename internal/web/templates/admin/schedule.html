@@ -1,54 +1,63 @@
-{{define "admin-schedule-content"}}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin - Master Schedule Configuration</title>
-</head>
-<body>
-    <div class="container">
-        <h2>Master Schedule Configuration</h2>
-        <form action="/api/admin/schedules" method="POST">
-            <div class="form-group">
-                <label for="course_id">Course ID</label>
-                <input type="number" id="course_id" name="course_id" required placeholder="e.g. 101">
-            </div>
-            <div class="form-group">
-                <label for="teacher_id">Primary Teacher ID</label>
-                <input type="number" id="teacher_id" name="teacher_id" required placeholder="e.g. 5">
-            </div>
-            <div class="form-group">
-                <label for="proxy_pool">Proxy Teacher IDs (comma-separated)</label>
-                <input type="text" id="proxy_pool" name="proxy_pool" placeholder="e.g. 12, 14, 19">
-            </div>
-            <div class="form-group">
-                <label for="day_of_week">Day of the Week</label>
-                <select id="day_of_week" name="day_of_week" required>
-                    <option value="" disabled selected>Select Day</option>
-                    <option value="Monday">Monday</option>
-                    <option value="Tuesday">Tuesday</option>
-                    <option value="Wednesday">Wednesday</option>
-                    <option value="Thursday">Thursday</option>
-                    <option value="Friday">Friday</option>
-                </select>
-            </div>
-            <div class="form-group">
-                <label for="start_time">Start Time</label>
-                <input type="time" id="start_time" name="start_time" required>
-            </div>
-            <div class="form-group">
-                <label for="end_time">End Time</label>
-                <input type="time" id="end_time" name="end_time" required>
-            </div>
-            <div class="form-group">
-                <label for="room">Room Number</label>
-                <input type="text" id="room" name="room" placeholder="e.g. Room 302">
-            </div>
-            <button type="submit">Save Schedule Routine</button>
-        </form>
-        <a href="/dashboard" class="nav-link">Go back to dashboard</a>
+{{define "admin-schedule"}}
+<h3>Master Schedule Configuration</h3>
+<form action="/api/admin/schedules" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="sched-course">Course</label>
+            <select id="sched-course" name="course_id" required>
+                <option value="" disabled selected>Select course</option>
+                {{range .Courses}}<option value="{{.ID}}">{{.Code}} - {{.Title}}</option>{{end}}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="sched-teacher">Primary Teacher</label>
+            <select id="sched-teacher" name="teacher_id" required>
+                <option value="" disabled selected>Select teacher</option>
+                {{range .Teachers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+            </select>
+        </div>
     </div>
-</body>
-</html>
-{{end}}`
+    <div class="form-group">
+        <label>Proxy teachers (tried in this order when the primary teacher is on leave)</label>
+        <div class="checks">
+            {{range .Teachers}}<label class="check"><input type="checkbox" name="proxy_pool" value="{{.ID}}"> {{.Name}}</label>{{else}}<span class="muted">Add teachers first.</span>{{end}}
+        </div>
+    </div>
+    <div class="form-row">
+        <div class="form-group">
+            <label for="sched-day">Day of the Week</label>
+            <select id="sched-day" name="day_of_week" required>
+                <option value="" disabled selected>Select day</option>
+                <option>Saturday</option><option>Sunday</option><option>Monday</option><option>Tuesday</option>
+                <option>Wednesday</option><option>Thursday</option><option>Friday</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="sched-room">Room</label>
+            <input type="text" id="sched-room" name="room" required placeholder="Room 302">
+        </div>
+    </div>
+    <div class="form-row">
+        <div class="form-group">
+            <label for="sched-start">Start Time</label>
+            <input type="time" id="sched-start" name="start_time" required>
+        </div>
+        <div class="form-group">
+            <label for="sched-end">End Time</label>
+            <input type="time" id="sched-end" name="end_time" required>
+        </div>
+    </div>
+    <button type="submit">Save Schedule Routine</button>
+</form>
+
+<h3 class="section-gap">Weekly Routine</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Teacher</th><th>Room</th></tr></thead>
+    <tbody>
+    {{range .Schedules}}<tr><td>{{.DayOfWeek}}</td><td>{{.StartTime}} - {{.EndTime}}</td><td>{{.CourseCode}}</td><td>{{.TeacherName}}</td><td>{{.Room}}</td></tr>
+    {{else}}<tr><td colspan="5" class="muted">No classes scheduled yet.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
+{{end}}

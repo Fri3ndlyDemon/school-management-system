@@ -1,0 +1,16 @@
+{{define "shared-notifications"}}
+<h3>Notifications</h3>
+{{if .Unread}}
+<form action="/api/notifications/read" method="POST" class="section-gap-sm">
+    <button type="submit" class="small">Mark all as read</button>
+</form>
+{{end}}
+<ul class="notif-list">
+    {{range .Notifications}}
+        <li class="{{if not .IsRead}}unread{{end}}">
+            <span>{{.Message}}</span>
+            <time>{{.CreatedAt.Format "Jan 2, 15:04"}}</time>
+        </li>
+    {{else}}<li class="muted">You have no notifications.</li>{{end}}
+</ul>
+{{end}}

@@ -1,3 +1,4 @@
+
 CREATE TABLE IF NOT EXISTS chat_messages (
     id SERIAL PRIMARY KEY,
     channel VARCHAR(50) NOT NULL CHECK (channel IN ('general', 'official', 'updates')),
@@ -17,3 +18,4 @@ CREATE TABLE IF NOT EXISTS exam_results (
     grade VARCHAR(5) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+

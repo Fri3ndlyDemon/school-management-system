@@ -1,138 +1,104 @@
 package handler
 
 import (
-	"database/sql"
+	"fmt"
 	"net/http"
+	"strconv"
+
 	"school-management-system/internal/middleware"
 	"school-management-system/internal/service"
-	"strconv"
-	"strings"
-
-	"github.com/golang-jwt/jwt/v5"
 )
 
 type AdminHandler struct {
-	userService     *service.UserService
-	scheduleService *service.ScheduleService
-	proxyEngine     *service.ProxyEngine
-	db              *sql.DB
+	users     *service.UserService
+	admin     *service.AdminService
+	schedules *service.ScheduleService
+	proxy     *service.ProxyEngine
+	chat      *service.ChatService
+	notifier  *service.NotificationService
 }
 
-func NewAdminHandler(userService *service.UserService, scheduleService *service.ScheduleService, proxyEngine *service.ProxyEngine, db *sql.DB) *AdminHandler {
-	return &AdminHandler{
-		userService:     userService,
-		scheduleService: scheduleService,
-		proxyEngine:     proxyEngine,
-		db:              db,
-	}
+func NewAdminHandler(users *service.UserService, admin *service.AdminService, schedules *service.ScheduleService,
+	proxy *service.ProxyEngine, chat *service.ChatService, notifier *service.NotificationService) *AdminHandler {
+	return &AdminHandler{users: users, admin: admin, schedules: schedules, proxy: proxy, chat: chat, notifier: notifier}
 }
 
-// Handle Onboarding Form Submission (calls OnboardUser)
 func (h *AdminHandler) HandleOnboarding(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	if !parseForm(w, r) {
 		return
 	}
-
-	name := r.FormValue("name")
-	email := r.FormValue("email")
-	password := r.FormValue("password")
-	role := r.FormValue("role")
-
-	// Matches UserService.OnboardUser
-	err := h.userService.OnboardUser(name, email, password, role)
-	if err != nil {
-		http.Error(w, "Failed to create user: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	err := h.users.OnboardUser(r.FormValue("name"), r.FormValue("email"), r.FormValue("password"), r.FormValue("role"))
+	redirectTab(w, r, "users", "User account created.", err)
 }
 
-// Handle Master Schedule Form Submission (calls SetMasterSchedule)
+func (h *AdminHandler) HandleCourseCreation(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	err := h.admin.CreateCourse(r.FormValue("title"), r.FormValue("code"), r.FormValue("description"), formInt(r, "teacher_id"))
+	redirectTab(w, r, "courses", "Course created.", err)
+}
+
+func (h *AdminHandler) HandleEnroll(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	err := h.admin.Enroll(formInt(r, "student_id"), formInt(r, "course_id"))
+	redirectTab(w, r, "enrollments", "Student enrolled.", err)
+}
+
+func (h *AdminHandler) HandleUnenroll(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
+		return
+	}
+	err := h.admin.Unenroll(formInt(r, "enrollment_id"))
+	redirectTab(w, r, "enrollments", "Enrollment removed.", err)
+}
+
 func (h *AdminHandler) HandleScheduleCreation(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	if !parseForm(w, r) {
 		return
 	}
 
-	courseID, _ := strconv.Atoi(r.FormValue("course_id"))
-	teacherID, _ := strconv.Atoi(r.FormValue("teacher_id"))
-	dayOfWeek := r.FormValue("day_of_week")
-	startTime := r.FormValue("start_time")
-	endTime := r.FormValue("end_time")
-
-	// Parse comma-separated proxy pool IDs (e.g. "12, 14, 19")
-	rawProxyPool := r.FormValue("proxy_pool")
 	var proxyPool []int
-	if rawProxyPool != "" {
-		parts := strings.Split(rawProxyPool, ",")
-		for _, p := range parts {
-			id, err := strconv.Atoi(strings.TrimSpace(p))
-			if err == nil {
-				proxyPool = append(proxyPool, id)
-			}
+	for _, raw := range r.Form["proxy_pool"] {
+		if id, err := strconv.Atoi(raw); err == nil {
+			proxyPool = append(proxyPool, id)
 		}
 	}
 
-	// Matches ScheduleService.SetMasterSchedule
-	err := h.scheduleService.SetMasterSchedule(courseID, teacherID, proxyPool, dayOfWeek, startTime, endTime)
-	if err != nil {
-		http.Error(w, "Failed to save schedule: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	err := h.schedules.SetMasterSchedule(
+		formInt(r, "course_id"), formInt(r, "teacher_id"), proxyPool,
+		r.FormValue("day_of_week"), r.FormValue("start_time"), r.FormValue("end_time"), r.FormValue("room"))
+	redirectTab(w, r, "schedule", "Schedule saved.", err)
 }
 
-// Handle Leave Submission & Trigger Proxy Engine
 func (h *AdminHandler) HandleLeaveSubmission(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	if !parseForm(w, r) {
 		return
 	}
+	assigned, uncovered, err := h.proxy.ProcessTeacherLeave(
+		formInt(r, "teacher_id"), r.FormValue("start_date"), r.FormValue("end_date"), r.FormValue("reason"))
 
-	teacherID, _ := strconv.Atoi(r.FormValue("teacher_id"))
-	startDate := r.FormValue("start_date")
-	endDate := r.FormValue("end_date")
-	reason := r.FormValue("reason")
-
-	// Calls ProxyEngine method
-	err := h.proxyEngine.ProcessTeacherLeave(teacherID, startDate, endDate, reason)
-	if err != nil {
-		http.Error(w, "Failed to process leave and assign proxy: "+err.Error(), http.StatusInternalServerError)
-		return
+	msg := fmt.Sprintf("Leave saved. %d class(es) covered by a proxy", assigned)
+	if uncovered > 0 {
+		msg += fmt.Sprintf(", %d class(es) still need a proxy", uncovered)
 	}
-
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	redirectTab(w, r, "leaves", msg+".", err)
 }
 
 func (h *AdminHandler) PostAnnouncement(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	if !parseForm(w, r) {
 		return
 	}
-
-	claims, ok := r.Context().Value(middleware.UserContextKey).(jwt.MapClaims)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-	adminID := int(claims["user_id"].(float64))
-
+	adminID := middleware.UserID(r.Context())
 	content := r.FormValue("content")
-	if content == "" {
-		http.Error(w, "Announcement content cannot be empty", http.StatusBadRequest)
+
+	if err := h.chat.Post("official", adminID, "admin", content); err != nil {
+		redirectTab(w, r, "announce", "", err)
 		return
 	}
-
-	// Save announcement straight into chat_messages under the official channel
-	query := `INSERT INTO chat_messages (channel, author_id, content) VALUES ('official', $1, $2)`
-	_, err := h.db.Exec(query, adminID, content)
-	if err != nil {
-		http.Error(w, "Failed to publish announcement", http.StatusInternalServerError)
-		return
-	}
-
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	// failing to notify must not hide the fact that the announcement is already published
+	_ = h.notifier.NotifyAll("A new official announcement was posted.", adminID)
+	redirectTab(w, r, "announce", "Announcement published.", nil)
 }

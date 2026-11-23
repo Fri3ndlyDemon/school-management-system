@@ -1,45 +1,36 @@
-{{define "teacher-assignments-content"}}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teacher Portal - Post Assignment</title>
-</head>
-<body>
-    <div class="container">
-        <h2>Post New Assignment</h2>
-
-        <form action="/api/teacher/assignments" method="POST">
-            <div class="form-group">
-                <label for="course_id">Course ID</label>
-                <input type="number" id="course_id" name="course_id" required placeholder="e.g. 101">
-            </div>
-
-            <div class="form-group">
-                <label for="teacher_id">Teacher ID</label>
-                <input type="number" id="teacher_id" name="teacher_id" required placeholder="e.g. 5">
-            </div>
-
-            <div class="form-group">
-                <label for="title">Assignment Title</label>
-                <input type="text" id="title" name="title" required placeholder="Chapter 3 Homework">
-            </div>
-
-            <div class="form-group">
-                <label for="description">Description & Instructions</label>
-                <textarea id="description" name="description" rows="4" required placeholder="Provide clear task instructions..."></textarea>
-            </div>
-
-            <div class="form-group">
-                <label for="due_date">Due Date</label>
-                <input type="date" id="due_date" name="due_date" required>
-            </div>
-
-            <button type="submit">Publish Assignment</button>
-        </form>
-        <a href="/dashboard" class="nav-link">Go back to dashboard</a>
+{{define "teacher-assignments"}}
+<h3>Post New Assignment</h3>
+<form action="/api/teacher/assignments" method="POST">
+    <div class="form-group">
+        <label for="asg-course">Course</label>
+        <select id="asg-course" name="course_id" required>
+            <option value="" disabled selected>Select course</option>
+            {{range .MyCourses}}<option value="{{.ID}}">{{.Code}} - {{.Title}}</option>{{end}}
+        </select>
     </div>
-</body>
-</html>
+    <div class="form-group">
+        <label for="asg-title">Assignment Title</label>
+        <input type="text" id="asg-title" name="title" required placeholder="Chapter 3 Homework">
+    </div>
+    <div class="form-group">
+        <label for="asg-desc">Description &amp; Instructions</label>
+        <textarea id="asg-desc" name="description" rows="4" placeholder="Provide clear task instructions..."></textarea>
+    </div>
+    <div class="form-group">
+        <label for="asg-due">Due Date</label>
+        <input type="date" id="asg-due" name="due_date" min="{{.Today}}" required>
+    </div>
+    <button type="submit">Publish Assignment</button>
+</form>
+
+<h3 class="section-gap">Assignments You Posted</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Course</th><th>Title</th><th>Due</th></tr></thead>
+    <tbody>
+    {{range .MyAssignments}}<tr><td>{{.CourseCode}}</td><td>{{.Title}}</td><td>{{.DueDate}}{{if .Overdue}} <span class="tag">past</span>{{end}}</td></tr>
+    {{else}}<tr><td colspan="3" class="muted">Nothing posted yet.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
 {{end}}

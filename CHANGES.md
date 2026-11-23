@@ -1,0 +1,30 @@
+# What changed
+
+## Fixed
+- Schedule creation failed because `room` was never saved (NOT NULL column). Room is now in the form, handler, service and insert.
+- Removed the public `/api/auth/register` route (anyone could create an admin). First admin comes from `ADMIN_*` in `.env`.
+- Chat is rendered with `html/template` (it was `text/template`) and assignment broadcasts are plain text, which removes the stored XSS.
+- `attendance.js` now loads (it lives in `static/js/`, matching the URL used by the page).
+- Logout added. It clears the cookie.
+- Student tabs on the dashboard now get their data (they were always empty). `/student/dashboard` is gone, there is one dashboard.
+- `proxy_pool` is no longer read by student queries (arrays do not scan into `[]int32` through `database/sql`).
+- Dead per-page routes (`/admin/*`, `/teacher/*`, `/student/*`) removed. They rendered blank pages.
+- Teacher identity comes from the login token, never from the form. Course ownership and enrollment are checked.
+- Errors shown to users are friendly messages; internal errors are logged only.
+- Migrations are tracked in `schema_migrations`, so they run once.
+
+## Built
+- Notification service, real proxy engine (leaves saved, proxies assigned), cron scheduler.
+- Admin: courses, enrollments, lists, dropdowns instead of typing IDs.
+- Teacher: class-list attendance, exam results, my schedule and proxy duties.
+- Student: assignments, timetable with substitutes, attendance percentage over all records.
+- Notifications panel, change password, shared stylesheet.
+
+## Files to delete from your repo
+- `internal/web/handler/student_handler.go`
+- `internal/web/static/attendance.js` (moved to `internal/web/static/js/attendance.js`)
+- every file in `internal/web/templates/student/` that is not in this package
+- `internal/web/templates/dashboard.html` is replaced, `internal/web/templates/auth/login.html` is replaced
+
+## Keep your own
+- `go.mod`, `go.sum` (run `go mod tidy`), `.env`, `.gitignore`, `001`-`003` migrations (included unchanged for reference)

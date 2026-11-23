@@ -1,24 +1,10 @@
-{{define "admin-announce-content"}}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin - Post Official Announcement</title>
-</head>
-<body>
-    <div class="container">
-        <h2>Broadcast Official Announcement</h2>
-
-        <form action="/api/admin/announce" method="POST">
-            <div class="form-group">
-                <label for="content">Announcement Message</label>
-                <textarea id="content" name="content" rows="5" required placeholder="Type the official announcement details here..."></textarea>
-            </div>
-            <button type="submit">Publish to Official Channel</button>
-        </form>
-        <a href="/dashboard" class="nav-link">Go back to dashboard</a>
+{{define "admin-announce"}}
+<h3>Broadcast Official Announcement</h3>
+<form action="/api/admin/announce" method="POST">
+    <div class="form-group">
+        <label for="announce-content">Announcement Message</label>
+        <textarea id="announce-content" name="content" rows="5" maxlength="2000" required placeholder="Type the official announcement here..."></textarea>
     </div>
-</body>
-</html>
+    <button type="submit">Publish to Official Channel</button>
+</form>
 {{end}}

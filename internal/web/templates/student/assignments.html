@@ -1,0 +1,16 @@
+{{define "student-assignments"}}
+<h3>Assignments</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Course</th><th>Title</th><th>Details</th><th>Teacher</th><th>Due</th></tr></thead>
+    <tbody>
+    {{range .Student.Assignments}}
+        <tr>
+            <td>{{.CourseCode}}</td><td>{{.Title}}</td><td class="pre">{{.Description}}</td><td>{{.TeacherName}}</td>
+            <td>{{.DueDate}}{{if .Overdue}} <span class="tag">past</span>{{end}}</td>
+        </tr>
+    {{else}}<tr><td colspan="5" class="muted">No assignments yet.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
+{{end}}

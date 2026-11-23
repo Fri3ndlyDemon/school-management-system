@@ -1,29 +1,23 @@
 package main
 
 import (
-	"html/template"
+	"context"
+	"errors"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"school-management-system/internal/config"
+	"school-management-system/internal/cron"
 	"school-management-system/internal/database"
 	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
 	"school-management-system/internal/service"
 	"school-management-system/internal/web/handler"
 )
-
-// Helper function to render HTML templates cleanly
-func page(templatePath string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		tmpl, err := template.ParseFiles("internal/web/templates/" + templatePath)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		tmpl.Execute(w, nil)
-	}
-}
 
 func main() {
 	cfg := config.LoadConfig()
@@ -35,87 +29,107 @@ func main() {
 	}
 	defer db.Close()
 
-	// run migrations
-	database.RunMigrations(db, "internal/database/migrations")
+	if err := database.RunMigrations(db, "internal/database/migrations"); err != nil {
+		log.Fatalf("Critical error: database migration failed: %v", err)
+	}
 
-	// Initialize Repositories
+	render, err := handler.NewRenderer("internal/web/templates")
+	if err != nil {
+		log.Fatalf("Critical error: failed to load templates: %v", err)
+	}
+
+	// repositories
 	userRepo := repository.NewUserRepository(db)
 	scheduleRepo := repository.NewScheduleRepository(db)
+	adminRepo := repository.NewAdminRepository(db)
 	teacherRepo := repository.NewTeacherRepository(db)
 	studentRepo := repository.NewStudentRepository(db)
+	chatRepo := repository.NewChatRepository(db)
 
-	// Initialize Services
-	authService := service.NewAuthService(db, cfg.JWTSecret)
-	authHandler := handler.NewAuthHandler(authService)
-
+	// services
+	authService := service.NewAuthService(cfg.JWTSecret)
 	userService := service.NewUserService(userRepo)
-	scheduleService := service.NewScheduleService(scheduleRepo)
-	proxyEngine := service.NewProxyEngine(db)
-	teacherService := service.NewTeacherService(teacherRepo)
+	notifier := service.NewNotificationService(db)
+	chatService := service.NewChatService(chatRepo)
+	scheduleService := service.NewScheduleService(scheduleRepo, userRepo)
+	adminService := service.NewAdminService(adminRepo, userRepo)
+	proxyEngine := service.NewProxyEngine(db, notifier)
+	teacherService := service.NewTeacherService(teacherRepo, chatService, notifier)
 	studentService := service.NewStudentService(studentRepo)
 
-	// Initialize Handlers
-	adminHandler := handler.NewAdminHandler(userService, scheduleService, proxyEngine, db)
-	teacherHandler := handler.NewTeacherHandler(teacherService, db)
-	studentHandler := handler.NewStudentHandler(studentService)
-	dashboardHandler := handler.NewDashboardHandler(userService)
+	if cfg.AdminEmail != "" && cfg.AdminPassword != "" {
+		if err := userService.EnsureAdmin(cfg.AdminName, cfg.AdminEmail, cfg.AdminPassword); err != nil {
+			log.Fatalf("Critical error: could not create the initial admin: %v", err)
+		}
+	}
 
-	// Setup Authentication and Route Guard Helpers
+	// handlers
+	authHandler := handler.NewAuthHandler(authService, userService, render, cfg.CookieSecure)
+	dashboardHandler := handler.NewDashboardHandler(render, userService, adminService, teacherService, studentService, notifier)
+	adminHandler := handler.NewAdminHandler(userService, adminService, scheduleService, proxyEngine, chatService, notifier)
+	teacherHandler := handler.NewTeacherHandler(teacherService)
+	chatHandler := handler.NewChatHandler(chatService, render)
+	commonHandler := handler.NewCommonHandler(userService, notifier)
+
 	auth := middleware.AuthMiddleware(authService)
 	guard := func(h http.HandlerFunc, roles ...string) http.Handler {
 		return auth(middleware.RequireRole(roles...)(h))
 	}
+	everyone := []string{"admin", "teacher", "student"}
 
 	mux := http.NewServeMux()
 
-	// --- Static Assets (CSS, JS) ---
-	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("internal/web/static"))))
-
-	// --- Public Routes ---
-	mux.HandleFunc("/login", func(w http.ResponseWriter, r *http.Request) {
-		tmpl, err := template.ParseFiles("internal/web/templates/auth/login.html")
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		tmpl.Execute(w, nil)
+	// --- public ---
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("internal/web/static"))))
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
 	})
+	mux.HandleFunc("GET /login", authHandler.LoginPage)
+	mux.HandleFunc("POST /api/auth/login", authHandler.Login)
+	mux.HandleFunc("POST /logout", authHandler.Logout)
 
-	mux.HandleFunc("/api/auth/register", authHandler.Register)
-	mux.HandleFunc("/api/auth/login", authHandler.Login)
+	// --- any logged-in user ---
+	mux.Handle("GET /dashboard", guard(dashboardHandler.Render, everyone...))
+	mux.Handle("GET /channels", guard(chatHandler.View, everyone...))
+	mux.Handle("POST /channels/message", guard(chatHandler.Post, everyone...))
+	mux.Handle("POST /api/notifications/read", guard(commonHandler.MarkNotificationsRead, everyone...))
+	mux.Handle("POST /api/account/password", guard(commonHandler.ChangePassword, everyone...))
 
-	// --- Protected Admin Panel Routes ---
-	mux.Handle("/admin/onboarding", guard(page("admin/onboarding.html"), "admin"))
-	mux.Handle("/admin/schedule", guard(page("admin/schedule.html"), "admin"))
-	mux.Handle("/admin/leaves", guard(page("admin/leaves.html"), "admin"))
-	mux.Handle("/admin/announce", guard(page("admin/announcement.html"), "admin"))
+	// --- admin ---
+	mux.Handle("POST /api/admin/onboarding", guard(adminHandler.HandleOnboarding, "admin"))
+	mux.Handle("POST /api/admin/courses", guard(adminHandler.HandleCourseCreation, "admin"))
+	mux.Handle("POST /api/admin/enrollments", guard(adminHandler.HandleEnroll, "admin"))
+	mux.Handle("POST /api/admin/enrollments/remove", guard(adminHandler.HandleUnenroll, "admin"))
+	mux.Handle("POST /api/admin/schedules", guard(adminHandler.HandleScheduleCreation, "admin"))
+	mux.Handle("POST /api/admin/leaves", guard(adminHandler.HandleLeaveSubmission, "admin"))
+	mux.Handle("POST /api/admin/announce", guard(adminHandler.PostAnnouncement, "admin"))
 
-	mux.Handle("/api/admin/onboarding", guard(adminHandler.HandleOnboarding, "admin"))
-	mux.Handle("/api/admin/schedules", guard(adminHandler.HandleScheduleCreation, "admin"))
-	mux.Handle("/api/admin/leaves", guard(adminHandler.HandleLeaveSubmission, "admin"))
-	mux.Handle("/api/admin/announce", guard(adminHandler.PostAnnouncement, "admin"))
+	// --- teacher ---
+	mux.Handle("GET /api/teacher/roster", guard(teacherHandler.Roster, "teacher"))
+	mux.Handle("POST /api/teacher/assignments", guard(teacherHandler.HandleCreateAssignment, "teacher"))
+	mux.Handle("POST /api/teacher/attendance", guard(teacherHandler.HandleMarkAttendance, "teacher"))
+	mux.Handle("POST /api/teacher/results", guard(teacherHandler.HandleAddResult, "teacher"))
 
-	// --- Protected Teacher Portal Routes ---
-	mux.Handle("/teacher/assignments", guard(page("teacher/assignments.html"), "teacher", "admin"))
-	mux.Handle("/teacher/attendance", guard(page("teacher/attendance.html"), "teacher", "admin"))
+	srv := &http.Server{
+		Addr:              cfg.ServerAddress,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 
-	mux.Handle("/api/teacher/assignments", guard(teacherHandler.HandleCreateAssignment, "teacher", "admin"))
-	mux.Handle("/api/teacher/attendance", guard(teacherHandler.HandleMarkAttendance, "teacher", "admin"))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	// --- Protected Student Portal Routes ---
-	mux.Handle("/student/dashboard", guard(studentHandler.Dashboard, "student", "admin"))
-	mux.Handle("/student/channels", guard(studentHandler.ChannelsView, "student", "teacher", "admin"))
-	mux.Handle("/student/results", guard(page("student/results.html"), "student", "admin"))
-	mux.Handle("/student/attendance", guard(page("student/attendance.html"), "student", "admin"))
-	mux.Handle("/student/calendar", guard(page("student/calendar.html"), "student", "admin"))
+	cron.NewScheduler(proxyEngine).Start(ctx)
 
-	mux.Handle("/student/channels/message", guard(studentHandler.PostMessage, "student", "teacher", "admin"))
-
-	// --- Unified Dashboard Route ---
-	mux.Handle("/dashboard", guard(dashboardHandler.RenderDashboard, "admin", "teacher", "student"))
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		srv.Shutdown(shutdownCtx)
+	}()
 
 	log.Printf("School Management System initialized successfully! Starting server on %s...", cfg.ServerAddress)
-	if err := http.ListenAndServe(cfg.ServerAddress, mux); err != nil {
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("Server failed to start: %v", err)
 	}
 }

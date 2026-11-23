@@ -1,3 +1,4 @@
+
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- 1. USERS TABLE
@@ -38,3 +39,4 @@ CREATE TABLE IF NOT EXISTS enrollments (
     enrolled_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_student_course UNIQUE (student_id, course_id)
 );
+

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Channels - School Management System</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header class="topnav">
+        <div class="brand">SMS Portal <span class="role-badge">{{.Role}}</span></div>
+        <nav class="topnav-links">
+            <a href="/dashboard">Back to Dashboard</a>
+            <form action="/logout" method="POST" class="inline-form">
+                <button type="submit" class="logout-btn">Log Out</button>
+            </form>
+        </nav>
+    </header>
+
+    <main class="main-container">
+        <h2>Chat Channels</h2>
+
+        <div class="channel-tabs">
+            {{$current := .Current}}
+            {{range .Channels}}
+                <a href="/channels?channel={{.Key}}" class="{{if eq .Key $current}}active{{end}}">{{.Label}}</a>
+            {{end}}
+        </div>
+
+        {{if .Err}}<div class="alert error">{{.Err}}</div>{{end}}
+
+        <div class="messages">
+            {{range .Messages}}
+                <article class="message">
+                    <div class="message-meta">
+                        <strong>{{.AuthorName}}</strong>
+                        <span class="role-badge">{{.AuthorRole}}</span>
+                        <time>{{.SentAt.Format "Jan 2, 15:04"}}</time>
+                    </div>
+                    <div class="message-body">{{.Content}}</div>
+                </article>
+            {{else}}
+                <p class="muted">No messages in this channel yet.</p>
+            {{end}}
+        </div>
+
+        {{if .CanPost}}
+            <form action="/channels/message" method="POST" class="message-form">
+                <input type="hidden" name="channel" value="{{.Current}}">
+                <div class="form-group">
+                    <label for="content">Message</label>
+                    <textarea id="content" name="content" rows="3" maxlength="2000" required placeholder="Write a message..."></textarea>
+                </div>
+                <button type="submit">Send</button>
+            </form>
+        {{else}}
+            <p class="muted">Only teachers and admins can post in this channel.</p>
+        {{end}}
+    </main>
+</body>
+</html>

@@ -1,95 +1,78 @@
 package handler
 
 import (
-	"database/sql"
+	"encoding/json"
 	"fmt"
 	"net/http"
-	"school-management-system/internal/service"
 	"strconv"
+	"strings"
+
+	"school-management-system/internal/middleware"
+	"school-management-system/internal/service"
 )
 
 type TeacherHandler struct {
-	teacherService *service.TeacherService
-	db             *sql.DB // Added database connection for direct message posting
+	teachers *service.TeacherService
 }
 
-func NewTeacherHandler(teacherService *service.TeacherService, db *sql.DB) *TeacherHandler {
-	return &TeacherHandler{
-		teacherService: teacherService,
-		db:             db,
-	}
+func NewTeacherHandler(teachers *service.TeacherService) *TeacherHandler {
+	return &TeacherHandler{teachers: teachers}
 }
 
-// Handle posting a new assignment
 func (h *TeacherHandler) HandleCreateAssignment(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	if !parseForm(w, r) {
 		return
 	}
+	// the teacher is always taken from the login token, never from the form
+	err := h.teachers.CreateAssignment(
+		middleware.UserID(r.Context()), formInt(r, "course_id"),
+		r.FormValue("title"), r.FormValue("description"), r.FormValue("due_date"))
+	redirectTab(w, r, "assignments", "Assignment published and students notified.", err)
+}
 
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "Invalid form data", http.StatusBadRequest)
+// HandleMarkAttendance expects one field per student named status_<studentID> with Present or Absent.
+func (h *TeacherHandler) HandleMarkAttendance(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
 		return
 	}
-
-	courseID, _ := strconv.Atoi(r.FormValue("course_id"))
-	teacherID, _ := strconv.Atoi(r.FormValue("teacher_id"))
-	title := r.FormValue("title")
-	description := r.FormValue("description")
-	dueDate := r.FormValue("due_date")
-
-	// Create the assignment in the database
-	err := h.teacherService.CreateAssignment(courseID, teacherID, title, description, dueDate)
-	if err != nil {
-		http.Error(w, "Failed to create assignment: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	// Format the message into a nice clean update format
-	formattedMessage := fmt.Sprintf(
-		"<strong>NEW ASSIGNMENT POSTED</strong><br><br>"+
-			"<strong>Title:</strong> %s<br>"+
-			"<strong>Course ID:</strong> %d<br>"+
-			"<strong>Due Date:</strong> %s<br><br>"+
-			"<em>%s</em>",
-		title, courseID, dueDate, description,
-	)
-
-	// Automatically insert the message into the updates channel table
-	if h.db != nil {
-		query := `INSERT INTO chat_messages (channel, author_id, content, sent_at) VALUES ($1, $2, $3, CURRENT_TIMESTAMP)`
-		// We use teacherID as the author_id since it's an integer referencing users(id)
-		_, err = h.db.Exec(query, "updates", teacherID, formattedMessage)
-		if err != nil {
-			fmt.Printf("Failed to broadcast update message: %v\n", err)
+	statuses := map[int]string{}
+	for key, vals := range r.PostForm {
+		if !strings.HasPrefix(key, "status_") || len(vals) == 0 {
+			continue
+		}
+		if id, err := strconv.Atoi(strings.TrimPrefix(key, "status_")); err == nil {
+			statuses[id] = vals[0]
 		}
 	}
 
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	n, err := h.teachers.MarkAttendance(middleware.UserID(r.Context()), formInt(r, "course_id"), r.FormValue("date"), statuses)
+	redirectTab(w, r, "attendance", fmt.Sprintf("Attendance saved for %d student(s).", n), err)
 }
 
-// Handle recording student attendance
-func (h *TeacherHandler) HandleMarkAttendance(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+func (h *TeacherHandler) HandleAddResult(w http.ResponseWriter, r *http.Request) {
+	if !parseForm(w, r) {
 		return
 	}
-
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "Invalid form data", http.StatusBadRequest)
+	score, ok1 := formFloat(r, "score")
+	max, ok2 := formFloat(r, "max_score")
+	if !ok1 || !ok2 {
+		redirectTab(w, r, "results", "", &service.UserError{Msg: "Enter the score and maximum score as numbers."})
 		return
 	}
+	err := h.teachers.AddExamResult(
+		middleware.UserID(r.Context()), formInt(r, "course_id"), formInt(r, "student_id"),
+		r.FormValue("exam_title"), score, max)
+	redirectTab(w, r, "results", "Result saved and the student was notified.", err)
+}
 
-	courseID, _ := strconv.Atoi(r.FormValue("course_id"))
-	studentID, _ := strconv.Atoi(r.FormValue("student_id"))
-	date := r.FormValue("date")
-	status := r.FormValue("status") // "Present" or "Absent"
-
-	err := h.teacherService.MarkAttendance(courseID, studentID, date, status)
+// Roster returns the class list as JSON for the attendance and results forms.
+func (h *TeacherHandler) Roster(w http.ResponseWriter, r *http.Request) {
+	roster, err := h.teachers.Roster(middleware.UserID(r.Context()), formInt(r, "course_id"), r.URL.Query().Get("date"))
 	if err != nil {
-		http.Error(w, "Failed to mark attendance: "+err.Error(), http.StatusInternalServerError)
+		msg := flashMessage(r, err)
+		http.Error(w, msg, http.StatusBadRequest)
 		return
 	}
-
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(roster)
 }

@@ -1,40 +1,181 @@
 package service
 
 import (
-	"errors"
+	"fmt"
+	"log"
+	"strings"
+
 	"school-management-system/internal/models"
 	"school-management-system/internal/repository"
 )
 
 type TeacherService struct {
-	teacherRepo *repository.TeacherRepository
+	repo     *repository.TeacherRepository
+	chat     *ChatService
+	notifier *NotificationService
 }
 
-func NewTeacherService(teacherRepo *repository.TeacherRepository) *TeacherService {
-	return &TeacherService{teacherRepo: teacherRepo}
+func NewTeacherService(repo *repository.TeacherRepository, chat *ChatService, notifier *NotificationService) *TeacherService {
+	return &TeacherService{repo: repo, chat: chat, notifier: notifier}
 }
 
-// Post a new assignment
-func (s *TeacherService) CreateAssignment(courseID, teacherID int, title, description, dueDate string) error {
-	if title == "" || courseID == 0 {
-		return errors.New("title and course ID are required for assignments")
-	}
-
-	assignment := &models.Assignment{
-		CourseID:    courseID,
-		TeacherID:   teacherID,
-		Title:       title,
-		Description: description,
-		DueDate:     dueDate,
-	}
-
-	return s.teacherRepo.CreateAssignment(assignment)
+func (s *TeacherService) Courses(teacherID int) ([]models.CourseRow, error) {
+	return s.repo.Courses(teacherID)
+}
+func (s *TeacherService) Schedule(teacherID int) ([]models.ScheduleRow, error) {
+	return s.repo.MySchedule(teacherID)
+}
+func (s *TeacherService) ProxyDuties(teacherID int) ([]models.ProxyDuty, error) {
+	return s.repo.MyProxyDuties(teacherID)
+}
+func (s *TeacherService) Assignments(teacherID int) ([]models.AssignmentRow, error) {
+	return s.repo.ListAssignments(teacherID)
 }
 
-// Log attendance for a student
-func (s *TeacherService) MarkAttendance(courseID, studentID int, date, status string) error {
-	if status != "Present" && status != "Absent" {
-		return errors.New("invalid attendance status")
+func (s *TeacherService) requireCourseAccess(teacherID, courseID int, dateStr string) error {
+	if courseID <= 0 {
+		return userErr("Choose a course.")
 	}
-	return s.teacherRepo.RecordAttendance(courseID, studentID, date, status)
+	date := today()
+	if dateStr != "" {
+		d, err := parseDate(dateStr)
+		if err != nil {
+			return userErr("Enter a valid date.")
+		}
+		date = d
+	}
+	ok, err := s.repo.CanTeach(teacherID, courseID, date)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return userErr("You are not assigned to that course.")
+	}
+	return nil
+}
+
+// Roster returns the enrolled students of a course with any attendance already saved for the date.
+func (s *TeacherService) Roster(teacherID, courseID int, dateStr string) ([]models.RosterEntry, error) {
+	if err := s.requireCourseAccess(teacherID, courseID, dateStr); err != nil {
+		return nil, err
+	}
+	date := today()
+	if dateStr != "" {
+		date, _ = parseDate(dateStr)
+	}
+	return s.repo.Roster(courseID, date)
+}
+
+func (s *TeacherService) CreateAssignment(teacherID, courseID int, title, description, dueDate string) error {
+	title = strings.TrimSpace(title)
+	description = strings.TrimSpace(description)
+	if title == "" {
+		return userErr("Assignment title is required.")
+	}
+	due, err := parseDate(dueDate)
+	if err != nil {
+		return userErr("Enter a valid due date.")
+	}
+	if due.Before(today()) {
+		return userErr("The due date can't be in the past.")
+	}
+	if err := s.requireCourseAccess(teacherID, courseID, ""); err != nil {
+		return err
+	}
+
+	a := &models.Assignment{CourseID: courseID, TeacherID: teacherID, Title: title, Description: description}
+	if err := s.repo.CreateAssignment(a, due); err != nil {
+		return err
+	}
+
+	code, _ := s.repo.CourseCode(courseID)
+	msg := fmt.Sprintf("New assignment in %s: %s (due %s)", code, title, dueDate)
+	if description != "" {
+		msg += "\n" + description
+	}
+	// the broadcast is a bonus; the assignment itself is already saved, so only log failures here
+	if err := s.chat.Post("updates", teacherID, "teacher", msg); err != nil {
+		log.Printf("assignment broadcast failed: %v", err)
+	}
+	roster, err := s.repo.Roster(courseID, today())
+	if err == nil {
+		ids := make([]int, 0, len(roster))
+		for _, st := range roster {
+			ids = append(ids, st.ID)
+		}
+		if err := s.notifier.NotifyMany(ids, fmt.Sprintf("New assignment in %s: %s (due %s)", code, title, dueDate)); err != nil {
+			log.Printf("assignment notifications failed: %v", err)
+		}
+	}
+	return nil
+}
+
+// MarkAttendance saves Present/Absent for several students of a course on one date.
+func (s *TeacherService) MarkAttendance(teacherID, courseID int, dateStr string, statuses map[int]string) (int, error) {
+	if dateStr == "" {
+		return 0, userErr("Choose a date.")
+	}
+	date, err := parseDate(dateStr)
+	if err != nil {
+		return 0, userErr("Enter a valid date.")
+	}
+	if date.After(today()) {
+		return 0, userErr("You can't mark attendance for a future date.")
+	}
+	if err := s.requireCourseAccess(teacherID, courseID, dateStr); err != nil {
+		return 0, err
+	}
+	if len(statuses) == 0 {
+		return 0, userErr("Load the class list and mark at least one student.")
+	}
+	for _, st := range statuses {
+		if st != "Present" && st != "Absent" {
+			return 0, userErr("Attendance must be Present or Absent.")
+		}
+	}
+	return s.repo.SaveAttendance(courseID, date, statuses)
+}
+
+// letterGrade is the one place that decides how a percentage becomes a grade; adjust it to your school's scale.
+func letterGrade(percent float64) string {
+	switch {
+	case percent >= 90:
+		return "A"
+	case percent >= 80:
+		return "B"
+	case percent >= 70:
+		return "C"
+	case percent >= 60:
+		return "D"
+	}
+	return "F"
+}
+
+func (s *TeacherService) AddExamResult(teacherID, courseID, studentID int, title string, score, max float64) error {
+	title = strings.TrimSpace(title)
+	if title == "" {
+		return userErr("Exam title is required.")
+	}
+	if studentID <= 0 {
+		return userErr("Choose a student.")
+	}
+	if max <= 0 || score < 0 || score > max {
+		return userErr("Score must be between 0 and the maximum score.")
+	}
+	if err := s.requireCourseAccess(teacherID, courseID, ""); err != nil {
+		return err
+	}
+	grade := letterGrade(score / max * 100)
+	ok, err := s.repo.SaveExamResult(courseID, studentID, title, score, max, grade)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return userErr("That student is not enrolled in this course.")
+	}
+	code, _ := s.repo.CourseCode(courseID)
+	if err := s.notifier.Notify(studentID, fmt.Sprintf("New result in %s: %s - %.1f/%.1f (%s)", code, title, score, max, grade)); err != nil {
+		log.Printf("result notification failed: %v", err)
+	}
+	return nil
 }

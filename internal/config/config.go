@@ -3,41 +3,49 @@ package config
 import (
 	"log"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
 
-// all config values needed for the application
 type Config struct {
 	ServerAddress string
 	DatabaseURL   string
 	JWTSecret     string
+	CookieSecure  bool
+
+	// optional: creates the first admin account when no admin exists yet
+	AdminName     string
+	AdminEmail    string
+	AdminPassword string
 }
 
-// load environment variables from .env otherwise system environment variables
 func LoadConfig() *Config {
 	if err := godotenv.Load(); err != nil {
 		log.Println("Note: No .env file found. Falling back to system environment variables.")
 	}
 
-	serverAddr := os.Getenv("SERVER_ADDRESS")
-	if serverAddr == "" {
+	cfg := &Config{
+		ServerAddress: os.Getenv("SERVER_ADDRESS"),
+		DatabaseURL:   os.Getenv("DATABASE_URL"),
+		JWTSecret:     os.Getenv("JWT_SECRET"),
+		CookieSecure:  strings.EqualFold(os.Getenv("COOKIE_SECURE"), "true"),
+		AdminName:     os.Getenv("ADMIN_NAME"),
+		AdminEmail:    os.Getenv("ADMIN_EMAIL"),
+		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
+	}
+
+	if cfg.ServerAddress == "" {
 		log.Fatalf("SERVER_ADDRESS is not set in environment or .env file, terminating the application.")
 	}
-
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
+	if cfg.DatabaseURL == "" {
 		log.Fatalf("DATABASE_URL is not set in environment or .env file, terminating the application.")
 	}
-
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" {
+	if cfg.JWTSecret == "" {
 		log.Fatalf("JWT_SECRET is not set in environment or .env file, terminating the application.")
 	}
-
-	return &Config{
-		ServerAddress: serverAddr,
-		DatabaseURL:   dbURL,
-		JWTSecret:     jwtSecret,
+	if len(cfg.JWTSecret) < 32 {
+		log.Println("Warning: JWT_SECRET is shorter than 32 characters. Use a long random value in production.")
 	}
+	return cfg
 }

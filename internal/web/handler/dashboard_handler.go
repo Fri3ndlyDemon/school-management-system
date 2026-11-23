@@ -1,71 +1,127 @@
 package handler
 
 import (
-	"html/template"
+	"log"
 	"net/http"
+	"time"
+
 	"school-management-system/internal/middleware"
+	"school-management-system/internal/models"
 	"school-management-system/internal/service"
 )
 
 type DashboardHandler struct {
-	UserService *service.UserService
+	render   *Renderer
+	users    *service.UserService
+	admin    *service.AdminService
+	teachers *service.TeacherService
+	students *service.StudentService
+	notifier *service.NotificationService
 }
 
-func NewDashboardHandler(userService *service.UserService) *DashboardHandler {
-	return &DashboardHandler{
-		UserService: userService,
-	}
+func NewDashboardHandler(render *Renderer, users *service.UserService, admin *service.AdminService,
+	teachers *service.TeacherService, students *service.StudentService, notifier *service.NotificationService) *DashboardHandler {
+	return &DashboardHandler{render: render, users: users, admin: admin, teachers: teachers, students: students, notifier: notifier}
 }
 
-func (h *DashboardHandler) RenderDashboard(w http.ResponseWriter, r *http.Request) {
-	claims, ok := middleware.GetClaims(r.Context())
-	if !ok {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
-		return
+// DashboardData is everything the dashboard template can show; only the part for the user's role is filled.
+type DashboardData struct {
+	Name, Role, OK, Err, Today string
+
+	Unread        int
+	Notifications []models.Notification
+
+	// admin
+	Users, Teachers, Students []models.UserLite
+	Courses                   []models.CourseRow
+	Enrollments               []models.EnrollmentRow
+	Schedules                 []models.ScheduleRow
+	Leaves                    []models.LeaveRow
+	ProxyDuties               []models.ProxyDuty
+
+	// teacher
+	MyCourses     []models.CourseRow
+	MySchedule    []models.ScheduleRow
+	MyDuties      []models.ProxyDuty
+	MyAssignments []models.AssignmentRow
+
+	// student
+	Student *service.StudentDashboard
+}
+
+func clip(s string, n int) string {
+	r := []rune(s)
+	if len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}
+
+func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
+	uid := middleware.UserID(r.Context())
+	role := middleware.Role(r.Context())
+
+	data := DashboardData{
+		Name:  middleware.Name(r.Context()),
+		Role:  role,
+		OK:    clip(r.URL.Query().Get("ok"), 300),
+		Err:   clip(r.URL.Query().Get("err"), 300),
+		Today: time.Now().Format("2006-01-02"),
 	}
 
-	// extract name and role from claims safely
-	name := "User"
-	if n, ok := claims["name"].(string); ok {
-		name = n
+	var failed bool
+	check := func(err error) {
+		if err != nil {
+			failed = true
+			log.Printf("dashboard load failed for user %d: %v", uid, err)
+		}
 	}
 
-	role, _ := claims["role"].(string)
+	var err error
+	data.Notifications, err = h.notifier.ListForUser(uid, 30)
+	check(err)
+	data.Unread, err = h.notifier.UnreadCount(uid)
+	check(err)
 
-	data := struct {
-		Name              string
-		Role              string
-		Success           bool
-		ExamResults       interface{}
-		AttendanceRecords interface{}
-		Schedules         interface{}
-	}{
-		Name:    name,
-		Role:    role,
-		Success: r.URL.Query().Get("success") == "true",
+	switch role {
+	case "admin":
+		data.Users, err = h.users.ListUsers()
+		check(err)
+		data.Teachers, err = h.users.ListByRole("teacher")
+		check(err)
+		data.Students, err = h.users.ListByRole("student")
+		check(err)
+		data.Courses, err = h.admin.Courses()
+		check(err)
+		data.Enrollments, err = h.admin.Enrollments()
+		check(err)
+		data.Schedules, err = h.admin.Schedules()
+		check(err)
+		data.Leaves, err = h.admin.Leaves()
+		check(err)
+		data.ProxyDuties, err = h.admin.ProxyDuties()
+		check(err)
+
+	case "teacher":
+		data.MyCourses, err = h.teachers.Courses(uid)
+		check(err)
+		data.MySchedule, err = h.teachers.Schedule(uid)
+		check(err)
+		data.MyDuties, err = h.teachers.ProxyDuties(uid)
+		check(err)
+		data.MyAssignments, err = h.teachers.Assignments(uid)
+		check(err)
+
+	case "student":
+		data.Student, err = h.students.Dashboard(uid)
+		check(err)
+		if data.Student == nil {
+			data.Student = &service.StudentDashboard{}
+		}
 	}
 
-	// Parse all sub-template files concurrently so Go resolves defined blocks correctly
-	tmpl, err := template.ParseFiles(
-		"internal/web/templates/dashboard.html",
-		"internal/web/templates/admin/onboarding.html",
-		"internal/web/templates/admin/schedule.html",
-		"internal/web/templates/admin/leaves.html",
-		"internal/web/templates/admin/announcement.html",
-		"internal/web/templates/teacher/assignments.html",
-		"internal/web/templates/teacher/attendance.html",
-		"internal/web/templates/student/results.html",
-		"internal/web/templates/student/attendance.html",
-		"internal/web/templates/student/calendar.html",
-	)
-	if err != nil {
-		http.Error(w, "Template parsing error: "+err.Error(), http.StatusInternalServerError)
-		return
+	if failed && data.Err == "" {
+		data.Err = "Some information could not be loaded. Please refresh the page."
 	}
-
-	err = tmpl.Execute(w, data)
-	if err != nil {
-		http.Error(w, "Template execution error: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
+	h.render.Render(w, "dashboard.html", data)
 }

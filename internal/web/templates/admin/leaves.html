@@ -1,35 +1,50 @@
-{{define "admin-leaves-content"}}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin - Teacher Leave Management</title>
-</head>
-<body>
-    <div class="container">
-        <h2>Log Teacher Leave</h2>
-        <form action="/api/admin/leaves" method="POST">
-            <div class="form-group">
-                <label for="teacher_id">Teacher ID</label>
-                <input type="number" id="teacher_id" name="teacher_id" required placeholder="e.g. 5">
-            </div>
-            <div class="form-group">
-                <label for="start_date">Start Date</label>
-                <input type="date" id="start_date" name="start_date" required>
-            </div>
-            <div class="form-group">
-                <label for="end_date">End Date</label>
-                <input type="date" id="end_date" name="end_date" required>
-            </div>
-            <div class="form-group">
-                <label for="reason">Reason / Notes</label>
-                <input type="text" id="reason" name="reason" placeholder="e.g. Medical leave">
-            </div>
-            <button type="submit">Submit Leave & Trigger Proxy Check</button>
-        </form>
-        <a href="/dashboard" class="nav-link">Go back to dashboard</a>
+{{define "admin-leaves"}}
+<h3>Log Teacher Leave</h3>
+<p class="hint">Saving a leave automatically assigns a proxy teacher for every affected class from today onwards.</p>
+<form action="/api/admin/leaves" method="POST">
+    <div class="form-group">
+        <label for="leave-teacher">Teacher</label>
+        <select id="leave-teacher" name="teacher_id" required>
+            <option value="" disabled selected>Select teacher</option>
+            {{range .Teachers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+        </select>
     </div>
-</body>
-</html>
+    <div class="form-row">
+        <div class="form-group">
+            <label for="leave-start">Start Date</label>
+            <input type="date" id="leave-start" name="start_date" required>
+        </div>
+        <div class="form-group">
+            <label for="leave-end">End Date</label>
+            <input type="date" id="leave-end" name="end_date" required>
+        </div>
+    </div>
+    <div class="form-group">
+        <label for="leave-reason">Reason / Notes</label>
+        <input type="text" id="leave-reason" name="reason" placeholder="e.g. Medical leave">
+    </div>
+    <button type="submit">Submit Leave &amp; Assign Proxies</button>
+</form>
+
+<h3 class="section-gap">Recent Leaves</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Teacher</th><th>From</th><th>To</th><th>Reason</th></tr></thead>
+    <tbody>
+    {{range .Leaves}}<tr><td>{{.TeacherName}}</td><td>{{.StartDate}}</td><td>{{.EndDate}}</td><td>{{.Reason}}</td></tr>
+    {{else}}<tr><td colspan="4" class="muted">No leaves recorded.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
+
+<h3 class="section-gap">Upcoming Proxy Assignments</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Date</th><th>Time</th><th>Course</th><th>Room</th><th>Absent teacher</th><th>Proxy</th></tr></thead>
+    <tbody>
+    {{range .ProxyDuties}}<tr><td>{{.Date}}</td><td>{{.StartTime}} - {{.EndTime}}</td><td>{{.CourseCode}}</td><td>{{.Room}}</td><td>{{.OriginalTeacher}}</td><td>{{.ProxyName}}</td></tr>
+    {{else}}<tr><td colspan="6" class="muted">No proxy assignments.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
 {{end}}

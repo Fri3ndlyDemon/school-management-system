@@ -1,45 +1,20 @@
-{{define "teacher-attendance-content"}}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teacher Portal - Mark Attendance</title>
-</head>
-<body>
-    <div class="container">
-        <h2>Student Attendance Management</h2>
-
-        <form id="attendance-form" action="/api/teacher/attendance" method="POST">
-            <div class="form-group">
-                <label for="course_id">Course ID</label>
-                <input type="number" id="course_id" name="course_id" required placeholder="e.g. 101">
-            </div>
-
-            <div class="form-group">
-                <label for="student_id">Student ID</label>
-                <input type="number" id="student_id" name="student_id" required placeholder="e.g. 42">
-            </div>
-
-            <div class="form-group">
-                <label for="date">Date</label>
-                <input type="date" id="date" name="date" required>
-            </div>
-
-            <div class="form-group">
-                <label for="status">Attendance Status</label>
-                <select id="status" name="status" required>
-                    <option value="" disabled selected>Select Status</option>
-                    <option value="Present">Present</option>
-                    <option value="Absent">Absent</option>
-                </select>
-            </div>
-
-            <button type="submit">Submit Attendance</button>
-        </form>
-        <a href="/dashboard" class="nav-link">Go back to dashboard</a>
+{{define "teacher-attendance"}}
+<h3>Student Attendance</h3>
+<form id="att-form" action="/api/teacher/attendance" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="att-course">Course</label>
+            <select id="att-course" name="course_id" required>
+                <option value="" disabled selected>Select course</option>
+                {{range .MyCourses}}<option value="{{.ID}}">{{.Code}} - {{.Title}}</option>{{end}}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="att-date">Date</label>
+            <input type="date" id="att-date" name="date" value="{{.Today}}" max="{{.Today}}" required>
+        </div>
     </div>
-    <script src="/static/js/attendance.js"></script>
-</body>
-</html>
+    <div id="att-roster" class="roster"><p class="muted">Choose a course to load its class list.</p></div>
+    <button type="submit" id="att-submit" disabled>Save Attendance</button>
+</form>
 {{end}}

@@ -1,0 +1,35 @@
+{{define "teacher-results"}}
+<h3>Enter Exam Result</h3>
+<form action="/api/teacher/results" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="res-course">Course</label>
+            <select id="res-course" name="course_id" required>
+                <option value="" disabled selected>Select course</option>
+                {{range .MyCourses}}<option value="{{.ID}}">{{.Code}} - {{.Title}}</option>{{end}}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="res-student">Student</label>
+            <select id="res-student" name="student_id" required disabled>
+                <option value="">Choose a course first</option>
+            </select>
+        </div>
+    </div>
+    <div class="form-group">
+        <label for="res-title">Exam Title</label>
+        <input type="text" id="res-title" name="exam_title" required placeholder="Midterm">
+    </div>
+    <div class="form-row">
+        <div class="form-group">
+            <label for="res-score">Score</label>
+            <input type="number" id="res-score" name="score" min="0" step="0.01" required>
+        </div>
+        <div class="form-group">
+            <label for="res-max">Maximum Score</label>
+            <input type="number" id="res-max" name="max_score" min="1" step="0.01" value="100" required>
+        </div>
+    </div>
+    <button type="submit">Save Result</button>
+</form>
+{{end}}

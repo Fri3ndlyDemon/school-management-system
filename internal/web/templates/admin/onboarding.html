@@ -1,40 +1,38 @@
-{{define "admin-onboarding-content"}}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin - User Onboarding</title>
-</head>
-<body>
-    <div class="container">
-        <h2>Onboard New User</h2>
-        <form action="/api/admin/onboarding" method="POST">
-            <div class="form-group">
-                <label for="name">Full Name</label>
-                <input type="text" id="name" name="name" required placeholder="John Doe">
-            </div>
-            <div class="form-group">
-                <label for="email">Email Address</label>
-                <input type="email" id="email" name="email" required placeholder="user@school.edu">
-            </div>
-            <div class="form-group">
-                <label for="password">Initial Password</label>
-                <input type="password" id="password" name="password" required placeholder="Set a temporary password">
-            </div>
-            <div class="form-group">
-                <label for="role">User Role</label>
-                <select id="role" name="role" required>
-                    <option value="" disabled selected>Select Role</option>
-                    <option value="teacher">Teacher</option>
-                    <option value="student">Student</option>
-                    <option value="admin">Admin</option>
-                </select>
-            </div>
-            <button type="submit">Create User Account</button>
-        </form>
-        <a href="/dashboard" class="nav-link">Go back to dashboard</a>
+{{define "admin-users"}}
+<h3>Onboard New User</h3>
+<form action="/api/admin/onboarding" method="POST">
+    <div class="form-group">
+        <label for="name">Full Name</label>
+        <input type="text" id="name" name="name" required placeholder="John Doe">
     </div>
-</body>
-</html>
+    <div class="form-group">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" name="email" required placeholder="user@school.edu">
+    </div>
+    <div class="form-group">
+        <label for="password">Initial Password (min 8 characters)</label>
+        <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+    </div>
+    <div class="form-group">
+        <label for="role">User Role</label>
+        <select id="role" name="role" required>
+            <option value="" disabled selected>Select Role</option>
+            <option value="teacher">Teacher</option>
+            <option value="student">Student</option>
+            <option value="admin">Admin</option>
+        </select>
+    </div>
+    <button type="submit">Create User Account</button>
+</form>
+
+<h3 class="section-gap">All Users</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+    <tbody>
+    {{range .Users}}<tr><td>{{.ID}}</td><td>{{.Name}}</td><td>{{.Email}}</td><td>{{.Role}}</td></tr>
+    {{else}}<tr><td colspan="4" class="muted">No users yet.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
 {{end}}

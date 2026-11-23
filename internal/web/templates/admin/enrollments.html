@@ -1,0 +1,42 @@
+{{define "admin-enrollments"}}
+<h3>Enroll a Student</h3>
+<form action="/api/admin/enrollments" method="POST">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="enroll-student">Student</label>
+            <select id="enroll-student" name="student_id" required>
+                <option value="" disabled selected>Select student</option>
+                {{range .Students}}<option value="{{.ID}}">{{.Name}} ({{.Email}})</option>{{end}}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="enroll-course">Course</label>
+            <select id="enroll-course" name="course_id" required>
+                <option value="" disabled selected>Select course</option>
+                {{range .Courses}}<option value="{{.ID}}">{{.Code}} - {{.Title}}</option>{{end}}
+            </select>
+        </div>
+    </div>
+    <button type="submit">Enroll Student</button>
+</form>
+
+<h3 class="section-gap">Current Enrollments</h3>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Course</th><th>Student</th><th>Email</th><th></th></tr></thead>
+    <tbody>
+    {{range .Enrollments}}
+        <tr>
+            <td>{{.CourseCode}}</td><td>{{.StudentName}}</td><td>{{.StudentEmail}}</td>
+            <td>
+                <form action="/api/admin/enrollments/remove" method="POST" class="inline-form">
+                    <input type="hidden" name="enrollment_id" value="{{.ID}}">
+                    <button type="submit" class="small danger">Remove</button>
+                </form>
+            </td>
+        </tr>
+    {{else}}<tr><td colspan="4" class="muted">No enrollments yet.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
