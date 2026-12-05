@@ -23,10 +23,19 @@ func (h *TeacherHandler) HandleCreateAssignment(w http.ResponseWriter, r *http.R
 	if !parseForm(w, r) {
 		return
 	}
+	maxMarks := 100.0
+	if strings.TrimSpace(r.FormValue("max_marks")) != "" {
+		v, ok := formFloat(r, "max_marks")
+		if !ok {
+			redirectTab(w, r, "assignments", "", &service.UserError{Msg: "Maximum marks must be a number."})
+			return
+		}
+		maxMarks = v
+	}
 	// the teacher is always taken from the login token, never from the form
 	err := h.teachers.CreateAssignment(
 		middleware.UserID(r.Context()), formInt(r, "course_id"),
-		r.FormValue("title"), r.FormValue("description"), r.FormValue("due_date"))
+		r.FormValue("title"), r.FormValue("description"), r.FormValue("due_date"), maxMarks)
 	redirectTab(w, r, "assignments", "Assignment published and students notified.", err)
 }
 

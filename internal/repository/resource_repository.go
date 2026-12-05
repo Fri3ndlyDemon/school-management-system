@@ -113,6 +113,13 @@ func (r *ResourceRepository) IsEnrolled(studentID, courseID int) (bool, error) {
 	return ok, err
 }
 
+// DeleteAny removes a resource regardless of who shared it (admin use) and returns its stored file name.
+func (r *ResourceRepository) DeleteAny(id int) (string, error) {
+	var stored string
+	err := r.db.QueryRow(`DELETE FROM resources WHERE id = $1 RETURNING COALESCE(stored_name, '')`, id).Scan(&stored)
+	return stored, err
+}
+
 // Delete removes the row only if it belongs to the uploader and returns the stored file name (empty for links).
 func (r *ResourceRepository) Delete(id, uploaderID int) (string, error) {
 	var stored string

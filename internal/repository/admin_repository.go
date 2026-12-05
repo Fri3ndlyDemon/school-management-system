@@ -69,19 +69,6 @@ func scanProxyDuties(rows *sql.Rows) ([]models.ProxyDuty, error) {
 	return out, rows.Err()
 }
 
-func scanAssignmentRows(rows *sql.Rows) ([]models.AssignmentRow, error) {
-	defer rows.Close()
-	var out []models.AssignmentRow
-	for rows.Next() {
-		var a models.AssignmentRow
-		if err := rows.Scan(&a.ID, &a.CourseCode, &a.CourseTitle, &a.TeacherName, &a.Title, &a.Description, &a.DueDate, &a.Overdue); err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
-}
-
 type AdminRepository struct {
 	db *sql.DB
 }
@@ -194,4 +181,89 @@ func (r *AdminRepository) UpcomingProxyDuties() ([]models.ProxyDuty, error) {
 		return nil, err
 	}
 	return scanProxyDuties(rows)
+}
+
+func (r *AdminRepository) UpdateCourse(id int, title, code, description string, teacherID int) error {
+	var tid any
+	if teacherID > 0 {
+		tid = teacherID
+	}
+	res, err := r.db.Exec(`UPDATE courses SET title = $1, code = $2, description = NULLIF($3, ''), teacher_id = $4 WHERE id = $5`,
+		title, code, description, tid, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// CourseHasRecords is true when deleting the course would destroy real history.
+func (r *AdminRepository) CourseHasRecords(id int) (bool, error) {
+	var has bool
+	err := r.db.QueryRow(`
+		SELECT EXISTS (SELECT 1 FROM attendance WHERE course_id = $1)
+		    OR EXISTS (SELECT 1 FROM exam_results WHERE course_id = $1)
+		    OR EXISTS (SELECT 1 FROM assignments WHERE course_id = $1)
+		    OR EXISTS (SELECT 1 FROM resources WHERE course_id = $1)`, id).Scan(&has)
+	return has, err
+}
+
+func (r *AdminRepository) DeleteCourse(id int) error {
+	res, err := r.db.Exec(`DELETE FROM courses WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (r *AdminRepository) DeleteSchedule(id int) error {
+	res, err := r.db.Exec(`DELETE FROM schedules WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// DeleteLeave removes a leave and the upcoming proxy assignments that only existed because of it.
+func (r *AdminRepository) DeleteLeave(id int) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var teacherID int
+	if err := tx.QueryRow(`DELETE FROM leaves WHERE id = $1 RETURNING teacher_id`, id).Scan(&teacherID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`
+		DELETE FROM proxy_assignments pa USING schedules s
+		WHERE pa.schedule_id = s.id AND s.teacher_id = $1 AND pa.date >= CURRENT_DATE
+		  AND NOT EXISTS (SELECT 1 FROM leaves l WHERE l.teacher_id = $1 AND pa.date BETWEEN l.start_date AND l.end_date)`,
+		teacherID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// EnrollByEmail enrolls an active student, found by email, in a course found by code.
+func (r *AdminRepository) EnrollByEmail(email, courseCode string) (bool, error) {
+	res, err := r.db.Exec(`
+		INSERT INTO enrollments (student_id, course_id)
+		SELECT u.id, c.id FROM users u, courses c
+		WHERE u.email = $1 AND u.role = 'student' AND u.is_active AND c.code = $2
+		ON CONFLICT (student_id, course_id) DO NOTHING`, email, courseCode)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
 }

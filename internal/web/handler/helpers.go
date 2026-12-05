@@ -2,6 +2,7 @@ package handler
 
 import (
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -31,6 +32,25 @@ func redirectTab(w http.ResponseWriter, r *http.Request, tab, okMsg string, err 
 		q.Set("ok", okMsg)
 	}
 	http.Redirect(w, r, "/dashboard?"+q.Encode(), http.StatusSeeOther)
+}
+
+// clientIP is the address used for login throttling. Only trust the proxy headers when the app
+// really sits behind a reverse proxy that sets them, otherwise clients could fake them.
+func clientIP(r *http.Request, trustProxy bool) string {
+	if trustProxy {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			return strings.TrimSpace(parts[len(parts)-1])
+		}
+		if rip := r.Header.Get("X-Real-IP"); rip != "" {
+			return strings.TrimSpace(rip)
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 func parseForm(w http.ResponseWriter, r *http.Request) bool {

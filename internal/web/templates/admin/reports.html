@@ -1,0 +1,47 @@
+{{define "admin-reports"}}
+<h3>Attendance by Course</h3>
+<form action="/dashboard" method="GET" class="report-form">
+    <input type="hidden" name="tab" value="reports">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="rep-course">Course</label>
+            <select id="rep-course" name="rc" required>
+                <option value="" disabled{{if not .ReportCourse}} selected{{end}}>Select course</option>
+                {{range .Courses}}<option value="{{.ID}}"{{if eq .ID $.ReportCourse}} selected{{end}}>{{.Code}} - {{.Title}}</option>{{end}}
+            </select>
+        </div>
+        <div class="form-row tight">
+            <div class="form-group"><label for="rep-from">From</label><input type="date" id="rep-from" name="rf" value="{{.ReportFrom}}" required></div>
+            <div class="form-group"><label for="rep-to">To</label><input type="date" id="rep-to" name="rt" value="{{.ReportTo}}" required></div>
+        </div>
+    </div>
+    <button type="submit">Show Report</button>
+</form>
+{{if .Report}}
+    {{template "report-table" .Report}}
+    <p><a class="button-link" href="/api/reports/attendance.csv?course_id={{.ReportCourse}}&amp;from={{.Report.From}}&amp;to={{.Report.To}}">Download CSV</a></p>
+{{end}}
+
+<h3 class="section-gap">Attendance by Student</h3>
+<form action="/dashboard" method="GET" class="report-form">
+    <input type="hidden" name="tab" value="reports">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="rep-student">Student</label>
+            <select id="rep-student" name="rs" required>
+                <option value="" disabled{{if not .ReportStudent}} selected{{end}}>Select student</option>
+                {{range .Students}}<option value="{{.ID}}"{{if eq .ID $.ReportStudent}} selected{{end}}>{{.Name}} ({{.Email}})</option>{{end}}
+            </select>
+        </div>
+        <div class="form-row tight">
+            <div class="form-group"><label for="rep-sfrom">From</label><input type="date" id="rep-sfrom" name="rf" value="{{.ReportFrom}}" required></div>
+            <div class="form-group"><label for="rep-sto">To</label><input type="date" id="rep-sto" name="rt" value="{{.ReportTo}}" required></div>
+        </div>
+    </div>
+    <button type="submit">Show Report</button>
+</form>
+{{if .StudentReport}}
+    {{template "report-table" .StudentReport}}
+    <p><a class="button-link" href="/api/admin/reports/student.csv?student_id={{.ReportStudent}}&amp;from={{.StudentReport.From}}&amp;to={{.StudentReport.To}}">Download CSV</a></p>
+{{end}}
+{{end}}

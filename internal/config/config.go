@@ -13,6 +13,7 @@ type Config struct {
 	DatabaseURL   string
 	JWTSecret     string
 	CookieSecure  bool
+	TrustProxy    bool // read the client address from X-Forwarded-For / X-Real-IP (only behind a reverse proxy)
 
 	// optional: creates the first admin account when no admin exists yet
 	AdminName     string
@@ -30,6 +31,7 @@ func LoadConfig() *Config {
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		JWTSecret:     os.Getenv("JWT_SECRET"),
 		CookieSecure:  strings.EqualFold(os.Getenv("COOKIE_SECURE"), "true"),
+		TrustProxy:    strings.EqualFold(os.Getenv("TRUST_PROXY"), "true"),
 		AdminName:     os.Getenv("ADMIN_NAME"),
 		AdminEmail:    os.Getenv("ADMIN_EMAIL"),
 		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
@@ -45,6 +47,9 @@ func LoadConfig() *Config {
 		log.Fatalf("JWT_SECRET is not set in environment or .env file, terminating the application.")
 	}
 	if len(cfg.JWTSecret) < 32 {
+		if cfg.CookieSecure {
+			log.Fatalf("JWT_SECRET must be at least 32 characters when COOKIE_SECURE=true (production). Generate one with: openssl rand -hex 32")
+		}
 		log.Println("Warning: JWT_SECRET is shorter than 32 characters. Use a long random value in production.")
 	}
 	return cfg

@@ -20,6 +20,15 @@
     <button type="submit">Enroll Student</button>
 </form>
 
+<h3 class="section-gap">Import Enrollments from CSV</h3>
+<p class="hint">One enrollment per line: <code>student email,course code</code>. A header row is allowed. Up to 1000 rows.</p>
+<form action="/api/admin/import/enrollments" method="POST" enctype="multipart/form-data">
+    <div class="form-group">
+        <input type="file" name="csv_file" accept=".csv,text/csv" required>
+    </div>
+    <button type="submit">Import Enrollments</button>
+</form>
+
 <h3 class="section-gap">Current Enrollments</h3>
 <div class="table-wrap">
 <table>

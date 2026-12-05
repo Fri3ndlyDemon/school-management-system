@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"strings"
 
@@ -14,9 +15,19 @@ type contextKey string
 
 const UserContextKey contextKey = "userClaims"
 
-// AuthMiddleware reads the JWT from the Authorization header or the "token" cookie,
-// validates it and puts the claims into the request context.
-func AuthMiddleware(authService *service.AuthService) func(http.Handler) http.Handler {
+// SessionChecker lets the middleware ask whether a user is still allowed in.
+type SessionChecker interface {
+	SessionStatus(userID int) (service.SessionStatus, error)
+}
+
+// paths a user who must change their password is still allowed to reach
+func allowedWhilePasswordChange(path string) bool {
+	return path == "/change-password" || path == "/api/account/password" || path == "/logout"
+}
+
+// AuthMiddleware reads the JWT from the Authorization header or the "token" cookie, validates it,
+// checks the account is still active, and puts the claims into the request context.
+func AuthMiddleware(authService *service.AuthService, sessions SessionChecker) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			tokenStr := ""
@@ -33,8 +44,25 @@ func AuthMiddleware(authService *service.AuthService) func(http.Handler) http.Ha
 
 			claims, err := authService.ValidateJWT(tokenStr)
 			if err != nil {
-				http.SetCookie(w, &http.Cookie{Name: "token", Value: "", Path: "/", MaxAge: -1})
+				clearTokenCookie(w)
 				http.Redirect(w, r, "/login", http.StatusSeeOther)
+				return
+			}
+
+			id, _ := claims["user_id"].(float64)
+			status, err := sessions.SessionStatus(int(id))
+			if err != nil {
+				log.Printf("session check failed: %v", err)
+				http.Error(w, "Something went wrong. Please try again.", http.StatusServiceUnavailable)
+				return
+			}
+			if !status.Active {
+				clearTokenCookie(w)
+				http.Redirect(w, r, "/login?error=disabled", http.StatusSeeOther)
+				return
+			}
+			if status.MustChange && !allowedWhilePasswordChange(r.URL.Path) {
+				http.Redirect(w, r, "/change-password", http.StatusSeeOther)
 				return
 			}
 
@@ -42,6 +70,10 @@ func AuthMiddleware(authService *service.AuthService) func(http.Handler) http.Ha
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+func clearTokenCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{Name: "token", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
 }
 
 func GetClaims(ctx context.Context) (jwt.MapClaims, bool) {

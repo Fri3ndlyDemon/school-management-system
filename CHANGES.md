@@ -26,6 +26,16 @@
 - Changed to wire it in: `cmd/server/main.go`, `dashboard_handler.go`, `templates/dashboard.html`, `static/js/dashboard.js`.
 - `render.go` now registers each template under its path, which fixes the "same file name in two folders" problem (the broken Chat page). `auth_handler.go` uses `auth/login.html` because of it.
 
+## Added in the second update
+- Admin: edit users, deactivate/reactivate (ends the session), reset passwords with forced change at next login,
+  edit/delete courses, delete schedule slots, leaves and resources, CSV import of users and enrollments.
+- Teachers and students: assignment submissions (text and/or file), grading with feedback, marks shown to students.
+- Attendance reports by course (teacher, admin) and by student (admin) with CSV export.
+- Login throttling, security headers, `/healthz`, new `internal/app` package that builds the whole app (used by main.go and the tests).
+- Tests: unit tests plus an end-to-end test (needs `TEST_DATABASE_URL`, see README).
+- Deployment: Dockerfile, docker-compose.yml, `scripts/backup.sh`.
+- Migration `006_admin_tools_submissions.sql`. Existing users stay active and are not forced to change their password.
+
 ## Files to delete from your repo
 - `internal/web/handler/student_handler.go`
 - `internal/web/static/attendance.js` (moved to `internal/web/static/js/attendance.js`)

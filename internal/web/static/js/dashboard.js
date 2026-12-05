@@ -45,4 +45,11 @@ document.addEventListener("DOMContentLoaded", function () {
         kindRadios.forEach(function (r) { r.addEventListener("change", syncKind); });
         syncKind();
     }
+
+    // forms marked data-confirm ask before they submit
+    document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+        form.addEventListener("submit", function (e) {
+            if (!window.confirm(form.dataset.confirm)) e.preventDefault();
+        });
+    });
 });

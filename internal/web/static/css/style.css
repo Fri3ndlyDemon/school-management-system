@@ -211,3 +211,40 @@ td.pre { white-space: pre-wrap; }
     .tab-content { padding: 18px 16px; }
     .roster-row { flex-direction: column; align-items: flex-start; gap: 6px; }
 }
+
+/* ---------- row actions, small forms ---------- */
+code { background: #eef1f4; padding: 1px 5px; border-radius: 3px; font-size: 13px; }
+.nowrap { white-space: nowrap; }
+.on-dark { color: #cfe3f7; }
+.hint-dark { color: #333; margin-top: 0; }
+.center-form { text-align: center; margin-top: 12px; }
+.link-btn { width: auto; background: none; color: #1b4f8a; font-size: 14px; font-weight: normal; text-decoration: underline; padding: 4px; }
+.link-btn:hover { background: none; color: #0b2f5a; }
+.button-link {
+    display: inline-block;
+    padding: 9px 16px;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 4px;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: bold;
+}
+.button-link:hover { background: var(--accent-dark); }
+.button-link.small { padding: 6px 12px; font-size: 13px; }
+.row-actions summary { cursor: pointer; color: var(--accent-dark); font-weight: bold; font-size: 13px; }
+.mini-form { display: block; margin: 10px 0; padding: 10px; background: #f6f8fa; border-radius: 6px; min-width: 220px; }
+.mini-form label { font-size: 12px; margin-bottom: 8px; }
+.mini-form input, .mini-form select, .mini-form textarea { padding: 6px 8px; font-size: 13px; margin-top: 3px; }
+.tag.ok { background: #e6f4ea; color: #17582b; }
+.tag.off { background: #fdecee; color: #8a1c28; }
+.form-row.tight { grid-template-columns: 1fr 1fr; gap: 10px; }
+.report-form { margin-bottom: 18px; }
+
+/* ---------- submissions review ---------- */
+.sub-card { background: var(--card); border-radius: 8px; padding: 16px 20px; margin-bottom: 14px; }
+.sub-card .message-meta { flex-wrap: wrap; }
+.grade-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.grade-form label { margin: 0; font-size: 13px; }
+.grade-form .grow { flex: 1 1 260px; }
+.grade-form input[type="number"] { width: 110px; }

@@ -17,12 +17,14 @@
                 <a href="#" class="tab-link" data-target="tab-schedule">Schedule</a>
                 <a href="#" class="tab-link" data-target="tab-leaves">Leaves</a>
                 <a href="#" class="tab-link" data-target="tab-resources">Resources</a>
+                <a href="#" class="tab-link" data-target="tab-reports">Reports</a>
                 <a href="#" class="tab-link" data-target="tab-announce">Announcements</a>
             {{else if eq .Role "teacher"}}
                 <a href="#" class="tab-link" data-target="tab-assignments">Assignments</a>
                 <a href="#" class="tab-link" data-target="tab-attendance">Attendance</a>
                 <a href="#" class="tab-link" data-target="tab-results">Results</a>
                 <a href="#" class="tab-link" data-target="tab-resources">Resources</a>
+                <a href="#" class="tab-link" data-target="tab-reports">Reports</a>
                 <a href="#" class="tab-link" data-target="tab-schedule">My Schedule</a>
             {{else if eq .Role "student"}}
                 <a href="#" class="tab-link" data-target="tab-assignments">Assignments</a>
@@ -53,12 +55,14 @@
             <section id="tab-schedule" class="tab-content">{{template "admin-schedule" .}}</section>
             <section id="tab-leaves" class="tab-content">{{template "admin-leaves" .}}</section>
             <section id="tab-resources" class="tab-content">{{template "admin-resources" .}}</section>
+            <section id="tab-reports" class="tab-content">{{template "admin-reports" .}}</section>
             <section id="tab-announce" class="tab-content">{{template "admin-announce" .}}</section>
         {{else if eq .Role "teacher"}}
             <section id="tab-assignments" class="tab-content">{{template "teacher-assignments" .}}</section>
             <section id="tab-attendance" class="tab-content">{{template "teacher-attendance" .}}</section>
             <section id="tab-results" class="tab-content">{{template "teacher-results" .}}</section>
             <section id="tab-resources" class="tab-content">{{template "teacher-resources" .}}</section>
+            <section id="tab-reports" class="tab-content">{{template "teacher-reports" .}}</section>
             <section id="tab-schedule" class="tab-content">{{template "teacher-schedule" .}}</section>
         {{else if eq .Role "student"}}
             <section id="tab-assignments" class="tab-content">{{template "student-assignments" .}}</section>

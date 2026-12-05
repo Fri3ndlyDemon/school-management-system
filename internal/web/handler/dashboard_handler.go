@@ -3,6 +3,7 @@ package handler
 import (
 	"log"
 	"net/http"
+	"strconv"
 	"time"
 
 	"school-management-system/internal/middleware"
@@ -18,12 +19,14 @@ type DashboardHandler struct {
 	students  *service.StudentService
 	notifier  *service.NotificationService
 	resources *service.ResourceService
+	reports   *service.ReportService
 }
 
 func NewDashboardHandler(render *Renderer, users *service.UserService, admin *service.AdminService,
 	teachers *service.TeacherService, students *service.StudentService, notifier *service.NotificationService,
-	resources *service.ResourceService) *DashboardHandler {
-	return &DashboardHandler{render: render, users: users, admin: admin, teachers: teachers, students: students, notifier: notifier, resources: resources}
+	resources *service.ResourceService, reports *service.ReportService) *DashboardHandler {
+	return &DashboardHandler{render: render, users: users, admin: admin, teachers: teachers, students: students,
+		notifier: notifier, resources: resources, reports: reports}
 }
 
 // DashboardData is everything the dashboard template can show; only the part for the user's role is filled.
@@ -48,6 +51,14 @@ type DashboardData struct {
 	MyDuties      []models.ProxyDuty
 	MyAssignments []models.AssignmentRow
 
+	// attendance reports (teacher and admin)
+	Report        *models.AttendanceReport
+	StudentReport *models.AttendanceReport
+	ReportFrom    string
+	ReportTo      string
+	ReportCourse  int
+	ReportStudent int
+
 	// student
 	Student *service.StudentDashboard
 }
@@ -67,8 +78,8 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 	data := DashboardData{
 		Name:  middleware.Name(r.Context()),
 		Role:  role,
-		OK:    clip(r.URL.Query().Get("ok"), 300),
-		Err:   clip(r.URL.Query().Get("err"), 300),
+		OK:    clip(r.URL.Query().Get("ok"), 600),
+		Err:   clip(r.URL.Query().Get("err"), 600),
 		Today: time.Now().Format("2006-01-02"),
 	}
 
@@ -85,6 +96,24 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 	check(err)
 	data.Unread, err = h.notifier.UnreadCount(uid)
 	check(err)
+
+	data.ReportFrom, data.ReportTo = service.DefaultRange()
+	q := r.URL.Query()
+	if v := q.Get("rf"); v != "" {
+		data.ReportFrom = v
+	}
+	if v := q.Get("rt"); v != "" {
+		data.ReportTo = v
+	}
+	data.ReportCourse, _ = strconv.Atoi(q.Get("rc"))
+	data.ReportStudent, _ = strconv.Atoi(q.Get("rs"))
+
+	// a report problem is shown to the user instead of being logged as a failure
+	reportErr := func(err error) {
+		if err != nil && data.Err == "" {
+			data.Err = flashMessage(r, err)
+		}
+	}
 
 	switch role {
 	case "admin":
@@ -106,6 +135,14 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 		check(err)
 		data.Resources, err = h.resources.All()
 		check(err)
+		if data.ReportCourse > 0 {
+			data.Report, err = h.reports.Course(uid, role, data.ReportCourse, data.ReportFrom, data.ReportTo)
+			reportErr(err)
+		}
+		if data.ReportStudent > 0 {
+			data.StudentReport, err = h.reports.Student(data.ReportStudent, data.ReportFrom, data.ReportTo)
+			reportErr(err)
+		}
 
 	case "teacher":
 		data.MyCourses, err = h.teachers.Courses(uid)
@@ -118,6 +155,10 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 		check(err)
 		data.Resources, err = h.resources.ByUploader(uid)
 		check(err)
+		if data.ReportCourse > 0 {
+			data.Report, err = h.reports.Course(uid, role, data.ReportCourse, data.ReportFrom, data.ReportTo)
+			reportErr(err)
+		}
 
 	case "student":
 		data.Student, err = h.students.Dashboard(uid)

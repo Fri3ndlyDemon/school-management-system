@@ -74,18 +74,20 @@ func (r *TeacherRepository) CourseCode(courseID int) (string, error) {
 	return code, err
 }
 
-func (r *TeacherRepository) CreateAssignment(a *models.Assignment, due time.Time) error {
+func (r *TeacherRepository) CreateAssignment(a *models.Assignment, due time.Time, maxMarks float64) error {
 	return r.db.QueryRow(`
-		INSERT INTO assignments (course_id, teacher_id, title, description, due_date)
-		VALUES ($1, $2, $3, NULLIF($4, ''), $5)
+		INSERT INTO assignments (course_id, teacher_id, title, description, due_date, max_marks)
+		VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6)
 		RETURNING id`,
-		a.CourseID, a.TeacherID, a.Title, a.Description, due).Scan(&a.ID)
+		a.CourseID, a.TeacherID, a.Title, a.Description, due, maxMarks).Scan(&a.ID)
 }
 
 func (r *TeacherRepository) ListAssignments(teacherID int) ([]models.AssignmentRow, error) {
 	rows, err := r.db.Query(`
 		SELECT a.id, c.code, c.title, u.name, a.title, COALESCE(a.description, ''),
-		       to_char(a.due_date, 'YYYY-MM-DD'), a.due_date::date < CURRENT_DATE
+		       to_char(a.due_date, 'YYYY-MM-DD'), a.due_date::date < CURRENT_DATE, a.max_marks,
+		       (SELECT COUNT(*) FROM submissions s WHERE s.assignment_id = a.id),
+		       (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = a.course_id)
 		FROM assignments a
 		JOIN courses c ON c.id = a.course_id
 		JOIN users u ON u.id = a.teacher_id
@@ -94,7 +96,18 @@ func (r *TeacherRepository) ListAssignments(teacherID int) ([]models.AssignmentR
 	if err != nil {
 		return nil, err
 	}
-	return scanAssignmentRows(rows)
+	defer rows.Close()
+
+	var out []models.AssignmentRow
+	for rows.Next() {
+		var a models.AssignmentRow
+		if err := rows.Scan(&a.ID, &a.CourseCode, &a.CourseTitle, &a.TeacherName, &a.Title, &a.Description,
+			&a.DueDate, &a.Overdue, &a.MaxMarks, &a.Submitted, &a.Enrolled); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 // SaveAttendance upserts one row per student, skipping students who are not enrolled in the course.

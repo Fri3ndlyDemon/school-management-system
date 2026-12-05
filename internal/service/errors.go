@@ -10,6 +10,9 @@ import (
 
 const dateLayout = "2006-01-02"
 
+// ErrNotFound is returned both for missing things and for things the caller may not see.
+var ErrNotFound = errors.New("not found")
+
 // UserError is an error whose message is safe to show to the person using the app.
 // Anything that is not a UserError is logged and shown as a generic failure.
 type UserError struct{ Msg string }

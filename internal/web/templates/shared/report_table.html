@@ -1,0 +1,12 @@
+{{define "report-table"}}{{if .}}
+<p class="summary"><strong>{{.Title}}</strong> &middot; {{.From}} to {{.To}}{{if .ClassDays}} &middot; {{.ClassDays}} class day(s) recorded{{end}}</p>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Name</th><th>Present</th><th>Absent</th><th>Recorded</th><th>Attendance</th></tr></thead>
+    <tbody>
+    {{range .Rows}}<tr><td>{{.Name}}</td><td>{{.Present}}</td><td>{{.Absent}}</td><td>{{.Total}}</td><td>{{if .Total}}{{printf "%.1f" .Pct}}%{{else}}-{{end}}</td></tr>
+    {{else}}<tr><td colspan="5" class="muted">Nothing to show.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
+{{end}}{{end}}

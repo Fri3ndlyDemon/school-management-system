@@ -1,0 +1,24 @@
+{{define "teacher-reports"}}
+<h3>Attendance Report</h3>
+<form action="/dashboard" method="GET" class="report-form">
+    <input type="hidden" name="tab" value="reports">
+    <div class="form-row">
+        <div class="form-group">
+            <label for="trep-course">Course</label>
+            <select id="trep-course" name="rc" required>
+                <option value="" disabled{{if not .ReportCourse}} selected{{end}}>Select course</option>
+                {{range .MyCourses}}<option value="{{.ID}}"{{if eq .ID $.ReportCourse}} selected{{end}}>{{.Code}} - {{.Title}}</option>{{end}}
+            </select>
+        </div>
+        <div class="form-row tight">
+            <div class="form-group"><label for="trep-from">From</label><input type="date" id="trep-from" name="rf" value="{{.ReportFrom}}" required></div>
+            <div class="form-group"><label for="trep-to">To</label><input type="date" id="trep-to" name="rt" value="{{.ReportTo}}" required></div>
+        </div>
+    </div>
+    <button type="submit">Show Report</button>
+</form>
+{{if .Report}}
+    {{template "report-table" .Report}}
+    <p><a class="button-link" href="/api/reports/attendance.csv?course_id={{.ReportCourse}}&amp;from={{.Report.From}}&amp;to={{.Report.To}}">Download CSV</a></p>
+{{end}}
+{{end}}

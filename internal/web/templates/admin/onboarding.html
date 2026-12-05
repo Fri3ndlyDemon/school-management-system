@@ -10,7 +10,7 @@
         <input type="email" id="email" name="email" required placeholder="user@school.edu">
     </div>
     <div class="form-group">
-        <label for="password">Initial Password (min 8 characters)</label>
+        <label for="password">Temporary Password (min 8 characters; they must change it at first login)</label>
         <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
     </div>
     <div class="form-group">
@@ -25,13 +25,47 @@
     <button type="submit">Create User Account</button>
 </form>
 
+<h3 class="section-gap">Import Users from CSV</h3>
+<p class="hint">One user per line: <code>name,email,temporary password,role</code> (role is teacher, student or admin). A header row is allowed. Up to 1000 rows.</p>
+<form action="/api/admin/import/users" method="POST" enctype="multipart/form-data">
+    <div class="form-group">
+        <input type="file" name="csv_file" accept=".csv,text/csv" required>
+    </div>
+    <button type="submit">Import Users</button>
+</form>
+
 <h3 class="section-gap">All Users</h3>
 <div class="table-wrap">
 <table>
-    <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+    <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
     <tbody>
-    {{range .Users}}<tr><td>{{.ID}}</td><td>{{.Name}}</td><td>{{.Email}}</td><td>{{.Role}}</td></tr>
-    {{else}}<tr><td colspan="4" class="muted">No users yet.</td></tr>{{end}}
+    {{range .Users}}
+        <tr>
+            <td>{{.ID}}</td><td>{{.Name}}</td><td>{{.Email}}</td><td>{{.Role}}</td>
+            <td>{{if .Active}}<span class="tag ok">Active</span>{{else}}<span class="tag off">Deactivated</span>{{end}}</td>
+            <td>
+                <details class="row-actions">
+                    <summary>Manage</summary>
+                    <form action="/api/admin/users/update" method="POST" class="mini-form">
+                        <input type="hidden" name="user_id" value="{{.ID}}">
+                        <label>Name <input type="text" name="name" value="{{.Name}}" required></label>
+                        <label>Email <input type="email" name="email" value="{{.Email}}" required></label>
+                        <button type="submit" class="small">Save details</button>
+                    </form>
+                    <form action="/api/admin/users/reset-password" method="POST" class="mini-form" data-confirm="Set a new temporary password for {{.Name}}?">
+                        <input type="hidden" name="user_id" value="{{.ID}}">
+                        <label>Temporary password <input type="password" name="temp_password" minlength="8" required autocomplete="new-password"></label>
+                        <button type="submit" class="small">Reset password</button>
+                    </form>
+                    <form action="/api/admin/users/active" method="POST" class="mini-form" data-confirm="{{if .Active}}Deactivate{{else}}Reactivate{{end}} {{.Name}}?">
+                        <input type="hidden" name="user_id" value="{{.ID}}">
+                        <input type="hidden" name="active" value="{{if .Active}}0{{else}}1{{end}}">
+                        {{if .Active}}<button type="submit" class="small danger">Deactivate</button>{{else}}<button type="submit" class="small">Reactivate</button>{{end}}
+                    </form>
+                </details>
+            </td>
+        </tr>
+    {{else}}<tr><td colspan="6" class="muted">No users yet.</td></tr>{{end}}
     </tbody>
 </table>
 </div>

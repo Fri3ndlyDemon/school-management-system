@@ -8,5 +8,7 @@ type User struct {
 	Email        string    `json:"email"`
 	PasswordHash string    `json:"-"`
 	Role         string    `json:"role"`
+	IsActive     bool      `json:"is_active"`
+	MustChange   bool      `json:"must_change_password"`
 	CreatedAt    time.Time `json:"created_at"`
 }

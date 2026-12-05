@@ -28,10 +28,35 @@
 <h3 class="section-gap">Courses</h3>
 <div class="table-wrap">
 <table>
-    <thead><tr><th>Code</th><th>Title</th><th>Teacher</th><th>Students</th></tr></thead>
+    <thead><tr><th>Code</th><th>Title</th><th>Teacher</th><th>Students</th><th></th></tr></thead>
     <tbody>
-    {{range .Courses}}<tr><td>{{.Code}}</td><td>{{.Title}}</td><td>{{if .TeacherName}}{{.TeacherName}}{{else}}-{{end}}</td><td>{{.Students}}</td></tr>
-    {{else}}<tr><td colspan="4" class="muted">No courses yet.</td></tr>{{end}}
+    {{range .Courses}}
+        <tr>
+            <td>{{.Code}}</td><td>{{.Title}}</td><td>{{if .TeacherName}}{{.TeacherName}}{{else}}-{{end}}</td><td>{{.Students}}</td>
+            <td>
+                <details class="row-actions">
+                    <summary>Manage</summary>
+                    {{$tid := .TeacherID}}
+                    <form action="/api/admin/courses/update" method="POST" class="mini-form">
+                        <input type="hidden" name="course_id" value="{{.ID}}">
+                        <label>Title <input type="text" name="title" value="{{.Title}}" required></label>
+                        <label>Code <input type="text" name="code" value="{{.Code}}" required></label>
+                        <label>Teacher
+                            <select name="teacher_id">
+                                <option value="">No teacher</option>
+                                {{range $.Teachers}}<option value="{{.ID}}"{{if eq .ID $tid}} selected{{end}}>{{.Name}}</option>{{end}}
+                            </select>
+                        </label>
+                        <button type="submit" class="small">Save course</button>
+                    </form>
+                    <form action="/api/admin/courses/delete" method="POST" class="mini-form" data-confirm="Delete course {{.Code}}? This cannot be undone.">
+                        <input type="hidden" name="course_id" value="{{.ID}}">
+                        <button type="submit" class="small danger">Delete course</button>
+                    </form>
+                </details>
+            </td>
+        </tr>
+    {{else}}<tr><td colspan="5" class="muted">No courses yet.</td></tr>{{end}}
     </tbody>
 </table>
 </div>

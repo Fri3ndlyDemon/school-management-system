@@ -66,7 +66,7 @@ func (s *TeacherService) Roster(teacherID, courseID int, dateStr string) ([]mode
 	return s.repo.Roster(courseID, date)
 }
 
-func (s *TeacherService) CreateAssignment(teacherID, courseID int, title, description, dueDate string) error {
+func (s *TeacherService) CreateAssignment(teacherID, courseID int, title, description, dueDate string, maxMarks float64) error {
 	title = strings.TrimSpace(title)
 	description = strings.TrimSpace(description)
 	if title == "" {
@@ -79,12 +79,15 @@ func (s *TeacherService) CreateAssignment(teacherID, courseID int, title, descri
 	if due.Before(today()) {
 		return userErr("The due date can't be in the past.")
 	}
+	if maxMarks <= 0 || maxMarks > 1000 {
+		return userErr("Maximum marks must be between 1 and 1000.")
+	}
 	if err := s.requireCourseAccess(teacherID, courseID, ""); err != nil {
 		return err
 	}
 
 	a := &models.Assignment{CourseID: courseID, TeacherID: teacherID, Title: title, Description: description}
-	if err := s.repo.CreateAssignment(a, due); err != nil {
+	if err := s.repo.CreateAssignment(a, due, maxMarks); err != nil {
 		return err
 	}
 
