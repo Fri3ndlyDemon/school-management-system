@@ -3,8 +3,10 @@
 package app
 
 import (
+	"context"
 	"database/sql"
 	"net/http"
+	"time"
 
 	"school-management-system/internal/config"
 	"school-management-system/internal/middleware"
@@ -59,6 +61,7 @@ func New(db *sql.DB, cfg *config.Config, opt Options) (*App, error) {
 	resourceRepo := repository.NewResourceRepository(db)
 	submissionRepo := repository.NewSubmissionRepository(db)
 	reportRepo := repository.NewReportRepository(db)
+	examRepo := repository.NewExamRepository(db)
 
 	// services
 	authService := service.NewAuthService(cfg.JWTSecret)
@@ -75,6 +78,8 @@ func New(db *sql.DB, cfg *config.Config, opt Options) (*App, error) {
 	reportService := service.NewReportService(reportRepo, teacherRepo)
 	importService := service.NewImportService(userService, adminRepo)
 	limiter := service.NewLoginLimiter()
+	fileStore := service.NewFileStore(opt.UploadsDir + "/exams")
+	examService := service.NewExamService(examRepo, teacherRepo, fileStore, notifier, cfg.JWTSecret)
 
 	// handlers
 	authHandler := handler.NewAuthHandler(authService, userService, render, limiter, cfg.CookieSecure, cfg.TrustProxy)
@@ -86,6 +91,21 @@ func New(db *sql.DB, cfg *config.Config, opt Options) (*App, error) {
 	resourceHandler := handler.NewResourceHandler(resourceService)
 	submissionHandler := handler.NewSubmissionHandler(submissionService, render)
 	reportHandler := handler.NewReportHandler(reportService)
+	examHandler := handler.NewExamHandler(examService, teacherService, studentService, render)
+
+	ctx := context.Background()
+	go func() {
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				examService.RunMaintenance(ctx)
+			}
+		}
+	}()
 
 	auth := middleware.AuthMiddleware(authService, userService)
 	guard := func(h http.HandlerFunc, roles ...string) http.Handler {
@@ -120,6 +140,7 @@ func New(db *sql.DB, cfg *config.Config, opt Options) (*App, error) {
 	mux.Handle("POST /api/account/password", guard(commonHandler.ChangePassword, everyone...))
 	mux.Handle("GET /resources/{id}/download", guard(resourceHandler.Download, everyone...))
 	mux.Handle("GET /submissions/{id}/download", guard(submissionHandler.Download, everyone...))
+	mux.Handle("GET /exams/{attemptID}/questions/{questionID}/work", guard(examHandler.DownloadWorkImage, everyone...))
 
 	// --- admin ---
 	mux.Handle("POST /api/admin/onboarding", guard(adminHandler.HandleOnboarding, "admin"))
@@ -151,12 +172,19 @@ func New(db *sql.DB, cfg *config.Config, opt Options) (*App, error) {
 	mux.Handle("POST /api/teacher/results", guard(teacherHandler.HandleAddResult, "teacher"))
 	mux.Handle("POST /api/teacher/resources", guard(resourceHandler.Add, "teacher"))
 	mux.Handle("POST /api/teacher/resources/delete", guard(resourceHandler.Delete, "teacher"))
+	mux.Handle("GET /teacher/exams", guard(examHandler.TeacherExamsPage, "teacher"))
+	mux.Handle("POST /api/teacher/exams", guard(examHandler.CreateExam, "teacher"))
+	mux.Handle("GET /teacher/exams/{id}/submissions", guard(examHandler.ReviewExamSubmissions, "teacher"))
+	mux.Handle("POST /api/teacher/exams/grade", guard(examHandler.GradeExamSubmission, "teacher"))
 
 	// --- teacher and admin ---
 	mux.Handle("GET /api/reports/attendance.csv", guard(reportHandler.CourseCSV, "teacher", "admin"))
 
 	// --- student ---
 	mux.Handle("POST /api/student/submissions", guard(submissionHandler.Submit, "student"))
+	mux.Handle("GET /exams", guard(examHandler.StudentExamsPage, "student"))
+	mux.Handle("GET /exams/{id}/take", guard(examHandler.TakeExamPage, "student"))
+	mux.Handle("POST /api/student/exams/{id}/submit", guard(examHandler.SubmitExam, "student"))
 
 	return &App{Handler: securityHeaders(mux), Proxy: proxyEngine, Users: userService}, nil
 }

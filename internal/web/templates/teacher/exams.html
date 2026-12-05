@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Exams - School Management System</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header class="topnav">
+        <div class="brand">SMS Portal <span class="role-badge">{{.Role}}</span></div>
+        <nav class="topnav-links">
+            <a href="/dashboard">Back to Dashboard</a>
+            <a href="/teacher/exams" class="active">Online Exams</a>
+            <form action="/logout" method="POST" class="inline-form">
+                <button type="submit" class="logout-btn">Log Out</button>
+            </form>
+        </nav>
+    </header>
+
+    <main class="main-container">
+        <h2>Online Exam Management</h2>
+
+        {{if .OK}}<div class="alert success">{{.OK}}</div>{{end}}
+        {{if .Err}}<div class="alert error">{{.Err}}</div>{{end}}
+
+        <section class="tab-content active">
+            <h3>Assign New Online Exam</h3>
+            <form id="exam-builder-form" action="/api/teacher/exams" method="POST">
+                <input type="hidden" id="question-count" name="question_count" value="0">
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="exam-course">Course</label>
+                        <select id="exam-course" name="course_id" required>
+                            <option value="" disabled selected>Select course</option>
+                            {{range .Courses}}<option value="{{.ID}}">{{.Code}} - {{.Title}}</option>{{end}}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="exam-marks">Total Marks</label>
+                        <input type="number" id="exam-marks" name="total_marks" min="1" max="1000" step="0.01" value="100" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="exam-title">Exam Title</label>
+                    <input type="text" id="exam-title" name="title" required placeholder="Midterm Online Assessment">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="exam-start">Start Date &amp; Time</label>
+                        <input type="datetime-local" id="exam-start" name="starts_at" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="exam-end">End Date &amp; Time (Auto-closes &amp; auto-submits)</label>
+                        <input type="datetime-local" id="exam-end" name="ends_at" required>
+                    </div>
+                </div>
+
+                <h3 class="section-gap">Questions</h3>
+                <p class="hint">Question order and MCQ option order are automatically shuffled per student.</p>
+                <div id="questions-container"></div>
+
+                <div class="form-row section-gap-sm">
+                    <button type="button" id="add-mcq-btn" class="small">+ Add MCQ Question</button>
+                    <button type="button" id="add-desc-btn" class="small">+ Add Descriptive Question</button>
+                </div>
+
+                <button type="submit">Publish Online Exam</button>
+            </form>
+
+            <h3 class="section-gap">Assigned Online Exams</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Course</th>
+                            <th>Title</th>
+                            <th>Window</th>
+                            <th>Marks</th>
+                            <th>Questions</th>
+                            <th>Submissions</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {{range .Exams}}
+                        <tr>
+                            <td>{{.CourseCode}}</td>
+                            <td>{{.Title}}</td>
+                            <td>{{.StartsAtDisplay}} &rarr; {{.EndsAtDisplay}}</td>
+                            <td>{{printf "%g" .TotalMarks}}</td>
+                            <td>{{.QuestionCount}}{{if .DescriptiveCnt}} ({{.DescriptiveCnt}} desc){{else}} (MCQ only){{end}}</td>
+                            <td>{{.SubmissionCount}}</td>
+                            <td>
+                                {{if eq .State "live"}}<span class="tag ok">Live</span>
+                                {{else if eq .State "upcoming"}}<span class="tag">Upcoming</span>
+                                {{else}}<span class="tag off">Closed</span>{{end}}
+                            </td>
+                            <td class="nowrap">
+                                <a class="button-link small" href="/teacher/exams/{{.ID}}/submissions">Review</a>
+                            </td>
+                        </tr>
+                    {{else}}
+                        <tr><td colspan="8" class="muted">No online exams assigned yet.</td></tr>
+                    {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script src="/static/js/exam.js"></script>
+</body>
+</html>
