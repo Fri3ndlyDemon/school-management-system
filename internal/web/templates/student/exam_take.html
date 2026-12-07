@@ -24,12 +24,12 @@
 
         {{if ne .Attempt.Status "in_progress"}}
             <div class="alert success">
-                This exam panel is closed. Your response has been recorded{{if .Attempt.AutoSubmitted}} (auto-submitted when time ended){{end}}.
+                This exam panel is closed. Your response has been recorded.
             </div>
             <p><a class="button-link" href="/exams">Return to Exams</a></p>
         {{else}}
             <div id="exam-closed-banner" class="alert error" hidden>
-                Time has expired. Submitting your responses automatically...
+                Time has expired. Submitting your responses...
             </div>
 
             <form id="exam-take-form" action="/api/student/exams/{{.Exam.ID}}/submit" method="POST" enctype="multipart/form-data">
@@ -54,11 +54,11 @@
                             </div>
                         {{else}}
                             <div class="form-group">
-                                <label for="desc_{{$q.ID}}">Written Answer</label>
+                                <label for="desc_{{$q.ID}}">Answer</label>
                                 <textarea id="desc_{{$q.ID}}" name="desc_{{$q.ID}}" rows="5" maxlength="10000" placeholder="Type your answer here..."></textarea>
                             </div>
                             <div class="form-group">
-                                <label for="work_{{$q.ID}}">Upload Image Showing Work (optional, PNG/JPG/WEBP)</label>
+                                <label for="work_{{$q.ID}}">Upload Image Showing Work (optional)</label>
                                 <input type="file" id="work_{{$q.ID}}" name="work_{{$q.ID}}" accept="image/png,image/jpeg,image/webp">
                             </div>
                         {{end}}

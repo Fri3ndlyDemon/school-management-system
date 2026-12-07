@@ -19,7 +19,7 @@
 
     <main class="main-container">
         <h2>{{.Exam.CourseCode}}: {{.Exam.Title}}</h2>
-        <p class="on-dark">Total Marks: {{printf "%g" .Exam.TotalMarks}} &middot; Window: {{.Exam.StartsAtDisplay}} to {{.Exam.EndsAtDisplay}}</p>
+        <p class="on-dark">Total Marks: {{printf "%g" .Exam.TotalMarks}}</p>
 
         {{if .OK}}<div class="alert success">{{.OK}}</div>{{end}}
         {{if .Err}}<div class="alert error">{{.Err}}</div>{{end}}
@@ -77,7 +77,7 @@
                         <label class="grow">Overall Feedback (optional)
                             <textarea name="feedback" rows="2" maxlength="2000">{{.Feedback}}</textarea>
                         </label>
-                        <button type="submit" class="small">Save Marks &amp; Notify Student</button>
+                        <button type="submit" class="small">Save Marks</button>
                     </div>
                 </form>
             </article>

@@ -12,13 +12,13 @@
 {{end}}{{end}}
 
 {{define "low-attendance"}}
-<h3>Below the Attendance Limit</h3>
-<p class="hint">Students under {{printf "%.0f" .AttendanceLimit}}% with at least {{.AttendanceMinRecords}} recorded classes in a course (all recorded days).</p>
+<h3>Insufficient Attendance</h3>
+<p class="hint">Students with attendance under {{printf "%.0f" .AttendanceLimit}}% in a course with at least {{.AttendanceMinRecords}} recorded classes.</p>
 <div class="table-wrap">
 <table>
-    <thead><tr><th>Student (course)</th><th>Present</th><th>Absent</th><th>Recorded</th><th>Attendance</th></tr></thead>
+    <thead><tr><th>Student (Course)</th><th>Recorded</th><th>Present</th><th>Absent</th><th>Percentage</th></tr></thead>
     <tbody>
-    {{range .LowAttendance}}<tr class="low"><td>{{.Name}}</td><td>{{.Present}}</td><td>{{.Absent}}</td><td>{{.Total}}</td><td>{{printf "%.1f" .Pct}}%</td></tr>
+    {{range .LowAttendance}}<tr class="low"><td>{{.Name}}</td><td>{{.Total}}</td><td>{{.Present}}</td><td>{{.Absent}}</td><td>{{printf "%.1f" .Pct}}%</td></tr>
     {{else}}<tr><td colspan="5" class="muted">No student is below the limit.</td></tr>{{end}}
     </tbody>
 </table>

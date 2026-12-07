@@ -10,34 +10,34 @@
     </div>
     <div class="form-group">
         <label for="resrc-title">Title</label>
-        <input type="text" id="resrc-title" name="title" required maxlength="200" placeholder="Lecture 4 slides">
+        <input type="text" id="resrc-title" name="title" required maxlength="200" placeholder="e.g. Lecture 4 slides">
     </div>
     <div class="form-group">
         <label for="resrc-desc">Description (optional)</label>
         <textarea id="resrc-desc" name="description" rows="2"></textarea>
     </div>
     <div class="form-group">
-        <label>What are you sharing?</label>
+        <label>Attachment type</label>
         <div class="checks">
-            <label class="check"><input type="radio" name="kind" value="file" checked> Upload a file</label>
-            <label class="check"><input type="radio" name="kind" value="link"> Web link</label>
+            <label class="check"><input type="radio" name="kind" value="file" checked>File</label>
+            <label class="check"><input type="radio" name="kind" value="link">Web link</label>
         </div>
     </div>
     <div class="form-group" id="resrc-file-box">
-        <label for="resrc-file">File (max 10 MB: pdf, doc, docx, ppt, pptx, xls, xlsx, txt, png, jpg, zip)</label>
+        <label for="resrc-file">Upload File (max 10 MB: pdf, doc, docx, ppt, pptx, xls, xlsx, txt, png, jpg, zip)</label>
         <input type="file" id="resrc-file" name="file">
     </div>
     <div class="form-group" id="resrc-link-box" hidden>
         <label for="resrc-link">Link</label>
-        <input type="url" id="resrc-link" name="link_url" placeholder="https://example.com/page">
+        <input type="url" id="resrc-link" name="link_url" placeholder="e.g. https://example.com/page">
     </div>
     <button type="submit">Share Resource</button>
 </form>
 
-<h3 class="section-gap">Resources You Shared</h3>
+<h3 class="section-gap">Resources Shared</h3>
 <div class="table-wrap">
 <table>
-    <thead><tr><th>Course</th><th>Resource</th><th>Shared</th><th></th></tr></thead>
+    <thead><tr><th>Course</th><th>Resource</th><th>Shared on</th><th></th></tr></thead>
     <tbody>
     {{range .Resources}}
         <tr>

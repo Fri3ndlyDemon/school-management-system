@@ -19,7 +19,7 @@
 
     <main class="main-container">
         <h2>{{.Assignment.CourseCode}}: {{.Assignment.Title}}</h2>
-        <p class="on-dark">Due {{.Assignment.DueDate}} &middot; out of {{printf "%g" .Assignment.MaxMarks}} marks</p>
+        <p class="on-dark">Total Marks: {{printf "%g" .Assignment.MaxMarks}}</p>
 
         {{if .OK}}<div class="alert success">{{.OK}}</div>{{end}}
         {{if .Err}}<div class="alert error">{{.Err}}</div>{{end}}
@@ -40,7 +40,7 @@
                         <label>Marks
                             <input type="number" name="marks" min="0" max="{{printf "%g" $.Assignment.MaxMarks}}" step="0.01" value="{{.Marks}}" required>
                         </label>
-                        <label class="grow">Feedback
+                        <label class="grow">Feedback (optional)
                             <textarea name="feedback" rows="2" maxlength="2000">{{.Feedback}}</textarea>
                         </label>
                         <button type="submit" class="small">Save grade</button>

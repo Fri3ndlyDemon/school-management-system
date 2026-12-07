@@ -8,41 +8,42 @@
 </head>
 <body>
     <header class="topnav">
-        <div class="brand">SMS Portal <span class="role-badge">{{.Role}}</span></div>
-        <nav class="topnav-links">
-            {{if eq .Role "admin"}}
-                <a href="#" class="tab-link" data-target="tab-users">Users</a>
-                <a href="#" class="tab-link" data-target="tab-courses">Courses</a>
-                <a href="#" class="tab-link" data-target="tab-enrollments">Enrollments</a>
-                <a href="#" class="tab-link" data-target="tab-schedule">Schedule</a>
-                <a href="#" class="tab-link" data-target="tab-leaves">Leaves</a>
-                <a href="#" class="tab-link" data-target="tab-resources">Resources</a>
-                <a href="#" class="tab-link" data-target="tab-reports">Reports</a>
-                <a href="#" class="tab-link" data-target="tab-announce">Announcements</a>
-            {{else if eq .Role "teacher"}}
-                <a href="#" class="tab-link" data-target="tab-assignments">Assignments</a>
-                <a href="/teacher/exams">Online Exams</a>
-                <a href="#" class="tab-link" data-target="tab-attendance">Attendance</a>
-                <a href="#" class="tab-link" data-target="tab-results">Results</a>
-                <a href="#" class="tab-link" data-target="tab-resources">Resources</a>
-                <a href="#" class="tab-link" data-target="tab-reports">Reports</a>
-                <a href="#" class="tab-link" data-target="tab-schedule">My Schedule</a>
-            {{else if eq .Role "student"}}
-                <a href="#" class="tab-link" data-target="tab-assignments">Assignments</a>
-                <a href="/exams">Online Exams</a>
-                <a href="#" class="tab-link" data-target="tab-calendar">Timetable</a>
-                <a href="#" class="tab-link" data-target="tab-attendance">Attendance</a>
-                <a href="#" class="tab-link" data-target="tab-results">Results</a>
-                <a href="#" class="tab-link" data-target="tab-resources">Resources</a>
-            {{end}}
-            <a href="#" class="tab-link" data-target="tab-notifications">Notifications{{if .Unread}} <span class="badge">{{.Unread}}</span>{{end}}</a>
-            <a href="#" class="tab-link" data-target="tab-account">Account</a>
-            <a href="/channels">Chat</a>
-            <form action="/logout" method="POST" class="inline-form">
-                <button type="submit" class="logout-btn">Log Out</button>
-            </form>
-        </nav>
-    </header>
+    <div class="brand">SMS Portal <span class="role-badge">{{.Role}}</span></div>
+    <nav class="topnav-links">
+        {{if eq .Role "admin"}}
+            <a href="#" class="tab-link" data-target="tab-users">Users</a>
+            <a href="#" class="tab-link" data-target="tab-courses">Courses</a>
+            <a href="#" class="tab-link" data-target="tab-enrollments">Enrollments</a>
+            <a href="#" class="tab-link" data-target="tab-schedule">Schedule</a>
+            <a href="#" class="tab-link" data-target="tab-leaves">Leaves</a>
+            <a href="#" class="tab-link" data-target="tab-announce">Announcements</a>
+            <a href="#" class="tab-link" data-target="tab-resources">Resources</a>
+            <a href="#" class="tab-link" data-target="tab-reports">Reports</a>
+        {{else if eq .Role "teacher"}}
+            <a href="#" class="tab-link" data-target="tab-schedule">Schedule</a>
+            <a href="#" class="tab-link" data-target="tab-attendance">Attendance</a>
+            <a href="#" class="tab-link" data-target="tab-assignments">Assignments</a>
+            <a href="/teacher/exams">Online Exams</a>
+            <a href="#" class="tab-link" data-target="tab-results">Results</a>
+            <a href="#" class="tab-link" data-target="tab-resources">Resources</a>
+            <a href="#" class="tab-link" data-target="tab-reports">Reports</a>
+        {{else if eq .Role "student"}}
+            <a href="#" class="tab-link" data-target="tab-calendar">Schedule</a>
+            <a href="#" class="tab-link" data-target="tab-assignments">Assignments</a>
+            <a href="/exams">Online Exams</a>
+            <a href="#" class="tab-link" data-target="tab-results">Results</a>
+            <a href="#" class="tab-link" data-target="tab-attendance">Attendance</a>
+            <a href="#" class="tab-link" data-target="tab-resources">Resources</a>
+        {{end}}
+
+        <a href="/channels">Chat</a>
+        <a href="#" class="tab-link" data-target="tab-notifications">Notifications{{if .Unread}} <span class="badge">{{.Unread}}</span>{{end}}</a>
+        <a href="#" class="tab-link" data-target="tab-account">Account</a>
+        <form action="/logout" method="POST" class="inline-form">
+            <button type="submit" class="logout-btn">Log Out</button>
+        </form>
+    </nav>
+</header>
 
     <main class="main-container">
         <h2>Welcome back, {{.Name}}</h2>

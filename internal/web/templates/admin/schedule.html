@@ -1,5 +1,5 @@
 {{define "admin-schedule"}}
-<h3>Schedule Configuration</h3>
+<h3>Configure Schedule</h3>
 <form action="/api/admin/schedules" method="POST">
     <div class="form-row">
         <div class="form-group">
@@ -18,7 +18,7 @@
         </div>
     </div>
     <div class="form-group">
-        <label>Proxy teachers (tried in this order when the primary teacher is on leave)</label>
+        <label>Alternative teachers</label>
         <div class="checks">
             {{range .Teachers}}<label class="check"><input type="checkbox" name="proxy_pool" value="{{.ID}}"> {{.Name}}</label>{{else}}<span class="muted">Add teachers first.</span>{{end}}
         </div>
@@ -34,7 +34,7 @@
         </div>
         <div class="form-group">
             <label for="sched-room">Room</label>
-            <input type="text" id="sched-room" name="room" required placeholder="Room 302">
+            <input type="text" id="sched-room" name="room" required placeholder="e.g. Room 303">
         </div>
     </div>
     <div class="form-row">

@@ -1,5 +1,5 @@
 {{define "admin-enrollments"}}
-<h3>Enroll a Student</h3>
+<h3>Enroll Student</h3>
 <form action="/api/admin/enrollments" method="POST">
     <div class="form-row">
         <div class="form-group">
@@ -21,7 +21,7 @@
 </form>
 
 <h3 class="section-gap">Import Enrollments from CSV</h3>
-<p class="hint">One enrollment per line: <code>student email,course code</code>. A header row is allowed. Up to 1000 rows.</p>
+<p class="hint">Up to 1000 rows. One enrollment per row: <code>student email, course code</code>. A header row is allowed.</p>
 <form action="/api/admin/import/enrollments" method="POST" enctype="multipart/form-data">
     <div class="form-group">
         <input type="file" name="csv_file" accept=".csv,text/csv" required>

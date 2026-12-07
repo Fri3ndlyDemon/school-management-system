@@ -11,7 +11,6 @@
         <div class="brand">SMS Portal <span class="role-badge">{{.Role}}</span></div>
         <nav class="topnav-links">
             <a href="/dashboard">Back to Dashboard</a>
-            <a href="/teacher/exams" class="active">Online Exams</a>
             <form action="/logout" method="POST" class="inline-form">
                 <button type="submit" class="logout-btn">Log Out</button>
             </form>
@@ -19,7 +18,7 @@
     </header>
 
     <main class="main-container">
-        <h2>Online Exam Management</h2>
+        <h2>Online Exam</h2>
 
         {{if .OK}}<div class="alert success">{{.OK}}</div>{{end}}
         {{if .Err}}<div class="alert error">{{.Err}}</div>{{end}}
@@ -45,7 +44,7 @@
 
                 <div class="form-group">
                     <label for="exam-title">Exam Title</label>
-                    <input type="text" id="exam-title" name="title" required placeholder="Midterm Online Assessment">
+                    <input type="text" id="exam-title" name="title" required placeholder="e.g. Midterms">
                 </div>
 
                 <div class="form-row">
@@ -54,13 +53,12 @@
                         <input type="datetime-local" id="exam-start" name="starts_at" required>
                     </div>
                     <div class="form-group">
-                        <label for="exam-end">End Date &amp; Time (Auto-closes &amp; auto-submits)</label>
+                        <label for="exam-end">End Date &amp; Time</label>
                         <input type="datetime-local" id="exam-end" name="ends_at" required>
                     </div>
                 </div>
 
                 <h3 class="section-gap">Questions</h3>
-                <p class="hint">Question order and MCQ option order are automatically shuffled per student.</p>
                 <div id="questions-container"></div>
 
                 <div class="form-row section-gap-sm">
@@ -78,7 +76,7 @@
                         <tr>
                             <th>Course</th>
                             <th>Title</th>
-                            <th>Window</th>
+                            <th>Time</th>
                             <th>Marks</th>
                             <th>Questions</th>
                             <th>Submissions</th>
@@ -93,7 +91,7 @@
                             <td>{{.Title}}</td>
                             <td>{{.StartsAtDisplay}} &rarr; {{.EndsAtDisplay}}</td>
                             <td>{{printf "%g" .TotalMarks}}</td>
-                            <td>{{.QuestionCount}}{{if .DescriptiveCnt}} ({{.DescriptiveCnt}} desc){{else}} (MCQ only){{end}}</td>
+                            <td>{{.QuestionCount}}</td>
                             <td>{{.SubmissionCount}}</td>
                             <td>
                                 {{if eq .State "live"}}<span class="tag ok">Live</span>

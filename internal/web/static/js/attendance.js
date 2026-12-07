@@ -108,7 +108,7 @@
             historyBox.hidden = false;
 
             var title = document.createElement("h4");
-            title.textContent = "Previous days (click one to open or correct it)";
+            title.textContent = "Past records";
             historyBox.appendChild(title);
 
             if (!days.length) {

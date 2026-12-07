@@ -119,6 +119,9 @@ button.danger:hover { background: #bb2d3b; }
 .checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal; }
 .check input { width: auto; }
+select { color: #111827; }
+select:required:invalid { color: #6b7280; }
+select option { color: #111827; }
 
 /* ---------- alerts ---------- */
 .alert { padding: 12px 16px; border-radius: 4px; margin-bottom: 18px; border: 1px solid transparent; }

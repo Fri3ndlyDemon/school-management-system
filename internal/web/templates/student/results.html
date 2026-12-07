@@ -1,11 +1,25 @@
 {{define "student-results"}}
-<h3>Exam Results</h3>
+<div class="results-header">
+    <h3>Exam Results</h3>
+</div>
+
+<div id="gpa-summary" class="alert">
+    <strong>Average GPA:</strong> <span>{{printf "%.2f" .Student.AverageGPA}}</span> / 4.00
+</div>
+
 <div class="table-wrap">
 <table>
-    <thead><tr><th>Course</th><th>Exam</th><th>Score</th><th>Grade</th></tr></thead>
+    <thead><tr><th>Course</th><th>Exam</th><th>Score</th><th>Grade</th><th>GPA</th></tr></thead>
     <tbody>
-    {{range .Student.Results}}<tr><td>{{.CourseName}}</td><td>{{.ExamTitle}}</td><td>{{printf "%.1f" .Score}} / {{printf "%.1f" .MaxScore}}</td><td>{{.Grade}}</td></tr>
-    {{else}}<tr><td colspan="4" class="muted">No results published yet.</td></tr>{{end}}
+    {{range .Student.Results}}
+    <tr>
+        <td>{{.CourseName}}</td>
+        <td>{{.ExamTitle}}</td>
+        <td>{{printf "%.1f" .Score}} / {{printf "%.1f" .MaxScore}}</td>
+        <td>{{.Grade}}</td>
+        <td>{{printf "%.2f" .GPA}}</td>
+    </tr>
+    {{else}}<tr><td colspan="5" class="muted">No results published yet.</td></tr>{{end}}
     </tbody>
 </table>
 </div>

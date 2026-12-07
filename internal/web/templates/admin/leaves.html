@@ -1,6 +1,6 @@
 {{define "admin-leaves"}}
 <h3>Log Teacher Leave</h3>
-<p class="hint">Saving a leave automatically assigns a proxy teacher for every affected class from today onwards.</p>
+<p class="hint">Automatically assigns a proxy teacher for every affected class from today onwards.</p>
 <form action="/api/admin/leaves" method="POST">
     <div class="form-group">
         <label for="leave-teacher">Teacher</label>
@@ -23,7 +23,7 @@
         <label for="leave-reason">Reason / Notes</label>
         <input type="text" id="leave-reason" name="reason" placeholder="e.g. Medical leave">
     </div>
-    <button type="submit">Submit Leave &amp; Assign Proxies</button>
+    <button type="submit">Submit Leave</button>
 </form>
 
 <h3 class="section-gap">Recent Leaves</h3>

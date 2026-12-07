@@ -3,15 +3,15 @@
 <form action="/api/admin/onboarding" method="POST">
     <div class="form-group">
         <label for="name">Full Name</label>
-        <input type="text" id="name" name="name" required placeholder="John Doe">
+        <input type="text" id="name" name="name" required placeholder="e.g. John Doe">
     </div>
     <div class="form-group">
         <label for="email">Email Address</label>
-        <input type="email" id="email" name="email" required placeholder="user@school.edu">
+        <input type="email" id="email" name="email" required placeholder="e.g. user@school.edu">
     </div>
     <div class="form-group">
-        <label for="password">Temporary Password (min 8 characters; they must change it at first login)</label>
-        <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+        <label for="password">Temporary Password</label>
+        <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters">
     </div>
     <div class="form-group">
         <label for="role">User Role</label>
@@ -26,7 +26,7 @@
 </form>
 
 <h3 class="section-gap">Import Users from CSV</h3>
-<p class="hint">One user per line: <code>name,email,temporary password,role</code> (role is teacher, student or admin). A header row is allowed. Up to 1000 rows.</p>
+<p class="hint">Up to 1000 rows. One user per row: <code>name, email, temporary password, role</code>. A header row is allowed.</p>
 <form action="/api/admin/import/users" method="POST" enctype="multipart/form-data">
     <div class="form-group">
         <input type="file" name="csv_file" accept=".csv,text/csv" required>

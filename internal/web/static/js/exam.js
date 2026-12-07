@@ -9,8 +9,6 @@
     var addDescBtn = document.getElementById("add-desc-btn");
 
     if (builderForm && container && countInput) {
-        var qIndex = 0;
-
         function addOptionRow(optList, idx, optIdx) {
             var row = document.createElement("div");
             row.className = "roster-row";
@@ -34,9 +32,22 @@
             optList.appendChild(row);
         }
 
+        function syncQuestions() {
+            var cards = container.querySelectorAll(".mini-form");
+            countInput.value = String(cards.length);
+
+            cards.forEach(function (card, i) {
+                var kindInput = card.querySelector('input[type="hidden"]');
+                var kind = kindInput ? kindInput.value : "mcq";
+                var title = card.querySelector("strong");
+                if (title) {
+                    title.textContent = "Question #" + (i + 1) + " (" + (kind === "mcq" ? "Multiple Choice" : "Descriptive") + ")";
+                }
+            });
+        }
+
         function addQuestion(kind) {
-            var idx = qIndex++;
-            countInput.value = String(qIndex);
+            var idx = container.querySelectorAll(".mini-form").length;
 
             var card = document.createElement("div");
             card.className = "mini-form";
@@ -51,6 +62,7 @@
             removeBtn.textContent = "Remove";
             removeBtn.addEventListener("click", function () {
                 card.remove();
+                syncQuestions();
             });
             header.appendChild(title);
             header.appendChild(removeBtn);
@@ -106,11 +118,15 @@
             }
 
             container.appendChild(card);
+            syncQuestions();
         }
 
-        addMcqBtn.addEventListener("click", function () { addQuestion("mcq"); });
-        addDescBtn.addEventListener("click", function () { addQuestion("descriptive"); });
-        addQuestion("mcq");
+        if (addMcqBtn) {
+            addMcqBtn.addEventListener("click", function () { addQuestion("mcq"); });
+        }
+        if (addDescBtn) {
+            addDescBtn.addEventListener("click", function () { addQuestion("descriptive"); });
+        }
     }
 
     // student countdown timer & auto submit on end time

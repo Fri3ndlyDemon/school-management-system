@@ -11,7 +11,6 @@
         <div class="brand">SMS Portal <span class="role-badge">{{.Role}}</span></div>
         <nav class="topnav-links">
             <a href="/dashboard">Back to Dashboard</a>
-            <a href="/exams" class="active">Online Exams</a>
             <form action="/logout" method="POST" class="inline-form">
                 <button type="submit" class="logout-btn">Log Out</button>
             </form>
@@ -25,7 +24,7 @@
         {{if .Err}}<div class="alert error">{{.Err}}</div>{{end}}
 
         <section class="tab-content active">
-            <form action="/exams" method="GET" class="report-form">
+            <form id="filter-exams-form" action="/exams" method="GET" class="report-form">
                 <div class="form-row">
                     <div class="form-group">
                         <label for="filter-course">Filter by Course</label>
@@ -35,9 +34,6 @@
                                 <option value="{{.ID}}"{{if eq .ID $.SelectedCourse}} selected{{end}}>{{.Code}} - {{.Title}}</option>
                             {{end}}
                         </select>
-                    </div>
-                    <div class="form-group" style="display:flex; align-items:flex-end;">
-                        <button type="submit">Show Exams</button>
                     </div>
                 </div>
             </form>
@@ -96,5 +92,17 @@
             </div>
         </section>
     </main>
+
+    <script>
+        (function () {
+            var courseSelect = document.getElementById("filter-course");
+            var filterForm = document.getElementById("filter-exams-form");
+            if (courseSelect && filterForm) {
+                courseSelect.addEventListener("change", function () {
+                    filterForm.submit();
+                });
+            }
+        })();
+    </script>
 </body>
 </html>
