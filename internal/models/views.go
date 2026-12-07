@@ -142,3 +142,23 @@ type RosterEntry struct {
 	Name   string `json:"name"`
 	Status string `json:"status"`
 }
+
+// Attendance below LowAttendancePercent, once at least MinRecordsForWarning classes are recorded,
+// counts as "low". Change the two numbers here to change the rule everywhere.
+const (
+	LowAttendancePercent = 75.0
+	MinRecordsForWarning = 4
+)
+
+func IsLowAttendance(pct float64, total int) bool {
+	return total >= MinRecordsForWarning && pct < LowAttendancePercent
+}
+
+func (r AttendanceReportRow) Low() bool { return IsLowAttendance(r.Pct, r.Total) }
+
+// AttendanceDay summarises one day of saved attendance for a course.
+type AttendanceDay struct {
+	Date    string `json:"date"`
+	Present int    `json:"present"`
+	Absent  int    `json:"absent"`
+}

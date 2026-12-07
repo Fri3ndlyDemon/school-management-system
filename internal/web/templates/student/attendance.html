@@ -1,10 +1,31 @@
 {{define "student-attendance"}}
 <h3>Attendance</h3>
+{{range .Student.ByCourse}}{{if .Low}}
+<div class="alert warn">Your attendance in <strong>{{.Name}}</strong> is {{printf "%.0f" .Pct}}%, below the {{printf "%.0f" $.AttendanceLimit}}% limit. Please speak to your teacher.</div>
+{{end}}{{end}}
+
 {{if .Student.Total}}
     <p class="summary">Overall: <strong>{{printf "%.1f" .Student.AttendancePct}}%</strong> ({{.Student.Present}} present out of {{.Student.Total}} recorded classes)</p>
 {{else}}
     <p class="muted">No attendance has been recorded yet.</p>
 {{end}}
+
+<h4>By course</h4>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Course</th><th>Present</th><th>Absent</th><th>Recorded</th><th>Attendance</th></tr></thead>
+    <tbody>
+    {{range .Student.ByCourse}}
+        <tr{{if .Low}} class="low"{{end}}>
+            <td>{{.Name}}</td><td>{{.Present}}</td><td>{{.Absent}}</td><td>{{.Total}}</td>
+            <td>{{if .Total}}{{printf "%.1f" .Pct}}%{{else}}-{{end}}{{if .Low}} <span class="tag off">low</span>{{end}}</td>
+        </tr>
+    {{else}}<tr><td colspan="5" class="muted">You are not enrolled in any course yet.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
+
+<h4 class="section-gap">Recent records</h4>
 <div class="table-wrap">
 <table>
     <thead><tr><th>Date</th><th>Course</th><th>Status</th></tr></thead>

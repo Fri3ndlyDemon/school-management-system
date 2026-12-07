@@ -39,10 +39,12 @@ for today and the next 7 days, so new schedules or changed proxy pools are picke
   (deleting a leave removes the proxy assignments it caused); official announcements; attendance reports by
   course and by student with CSV export; delete any shared resource.
 - **Teacher**: post assignments with maximum marks, review submissions and grade them with feedback,
-  delete their assignments; take attendance from a class list; enter exam results; share files or links;
-  attendance report and CSV for their courses; see their schedule and proxy duties.
+  delete their assignments; take attendance from a class list and reopen any earlier day to correct it;
+  enter exam results; share files or links; attendance report and CSV for their courses, plus a list of
+  their students who are below the attendance limit; see their schedule and proxy duties.
 - **Student**: see assignments, submit text and/or a file (resubmit until it is graded), see marks and
-  feedback; timetable with substitute teachers; attendance; results; course resources.
+  feedback; timetable with substitute teachers; attendance overall and per course, with a warning when a course
+  is below the limit; results; course resources.
 - **Everyone**: notifications, change password, chat channels (General: everyone; Official and Updates:
   teachers and admins only).
 
@@ -53,6 +55,15 @@ for today and the next 7 days, so new schedules or changed proxy pools are picke
 
 A header row is optional. Up to 1000 rows and 2 MB per file. Rows that fail are skipped and the first
 few problems are shown.
+
+## Attendance rules
+
+- Statuses are Present and Absent.
+- A student is told when they are marked absent (once per class day; correcting a mark back to present does not notify).
+- Attendance below 75% in a course, once at least 4 classes are recorded, counts as low. The student gets one
+  warning per course per week, sees a banner and a highlighted row on their Attendance tab, and the course
+  teacher and admins see the student in "Below the Attendance Limit" on the Reports tab.
+- Change the 75% and the 4 in `internal/models/views.go` (`LowAttendancePercent`, `MinRecordsForWarning`).
 
 ## Files and storage
 

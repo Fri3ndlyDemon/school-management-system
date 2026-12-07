@@ -79,6 +79,25 @@ func (r *StudentRepository) AttendanceSummary(studentID int) (present, total int
 	return
 }
 
+// AttendanceByCourse gives the student's attendance per enrolled course over all recorded classes.
+func (r *StudentRepository) AttendanceByCourse(studentID int) ([]models.AttendanceReportRow, error) {
+	rows, err := r.db.Query(`
+		SELECT c.code || ' - ' || c.title,
+		       COUNT(a.id) FILTER (WHERE a.status = 'Present'),
+		       COUNT(a.id) FILTER (WHERE a.status = 'Absent'),
+		       COUNT(a.id)
+		FROM enrollments e
+		JOIN courses c ON c.id = e.course_id
+		LEFT JOIN attendance a ON a.student_id = e.student_id AND a.course_id = c.id
+		WHERE e.student_id = $1
+		GROUP BY c.id, c.code, c.title
+		ORDER BY c.code`, studentID)
+	if err != nil {
+		return nil, err
+	}
+	return scanReportRows(rows)
+}
+
 func (r *StudentRepository) ExamResults(studentID int) ([]models.ExamResult, error) {
 	rows, err := r.db.Query(`
 		SELECT er.id, er.student_id, c.title, er.exam_title, er.score, er.max_score, er.grade, er.created_at

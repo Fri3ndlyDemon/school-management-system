@@ -78,3 +78,15 @@ func (n *NotificationService) MarkAllRead(userID int) error {
 	_, err := n.db.Exec(`UPDATE notifications SET is_read = TRUE WHERE user_id = $1 AND is_read = FALSE`, userID)
 	return err
 }
+
+// NotifyOnceWithin sends msg unless this user already got a notification starting with prefix in the last few days.
+func (n *NotificationService) NotifyOnceWithin(userID int, prefix, msg string, days int) error {
+	_, err := n.db.Exec(`
+		INSERT INTO notifications (user_id, message)
+		SELECT $1::int, $3::text
+		WHERE NOT EXISTS (
+			SELECT 1 FROM notifications
+			WHERE user_id = $1::int AND left(message, length($2::text)) = $2::text
+			  AND created_at > NOW() - make_interval(days => $4::int))`, userID, prefix, msg, days)
+	return err
+}

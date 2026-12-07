@@ -94,8 +94,73 @@
             }
         }
 
-        course.addEventListener("change", load);
-        date.addEventListener("change", load);
+        var historyBox = document.getElementById("att-history");
+
+        function markActiveDay() {
+            if (!historyBox) return;
+            historyBox.querySelectorAll(".history-item").forEach(function (b) {
+                b.classList.toggle("active", b.dataset.date === date.value);
+            });
+        }
+
+        function renderHistory(days) {
+            historyBox.replaceChildren();
+            historyBox.hidden = false;
+
+            var title = document.createElement("h4");
+            title.textContent = "Previous days (click one to open or correct it)";
+            historyBox.appendChild(title);
+
+            if (!days.length) {
+                var none = document.createElement("p");
+                none.className = "muted";
+                none.textContent = "No attendance has been saved for this course yet.";
+                historyBox.appendChild(none);
+                return;
+            }
+            var list = document.createElement("div");
+            list.className = "history-list";
+            days.forEach(function (d) {
+                var b = document.createElement("button");
+                b.type = "button";
+                b.className = "history-item";
+                b.dataset.date = d.date;
+                b.textContent = d.date + " \u00b7 " + d.present + " present, " + d.absent + " absent";
+                b.addEventListener("click", function () {
+                    date.value = d.date;
+                    markActiveDay();
+                    load();
+                });
+                list.appendChild(b);
+            });
+            historyBox.appendChild(list);
+            markActiveDay();
+        }
+
+        async function loadHistory() {
+            if (!historyBox || !course.value) return;
+            try {
+                var res = await fetch("/api/teacher/attendance/dates?course_id=" + encodeURIComponent(course.value), { credentials: "same-origin" });
+                if (res.redirected) {
+                    window.location.href = "/login";
+                    return;
+                }
+                if (!res.ok) throw new Error((await res.text()).trim() || "Could not load previous days.");
+                renderHistory(await res.json());
+            } catch (err) {
+                historyBox.hidden = false;
+                historyBox.textContent = err.message;
+            }
+        }
+
+        course.addEventListener("change", function () {
+            load();
+            loadHistory();
+        });
+        date.addEventListener("change", function () {
+            markActiveDay();
+            load();
+        });
     }
 
     function setupResults() {

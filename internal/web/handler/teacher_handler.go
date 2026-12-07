@@ -74,6 +74,17 @@ func (h *TeacherHandler) HandleAddResult(w http.ResponseWriter, r *http.Request)
 	redirectTab(w, r, "results", "Result saved and the student was notified.", err)
 }
 
+// AttendanceDates returns the days with saved attendance for a course as JSON.
+func (h *TeacherHandler) AttendanceDates(w http.ResponseWriter, r *http.Request) {
+	days, err := h.teachers.AttendanceDates(middleware.UserID(r.Context()), formInt(r, "course_id"))
+	if err != nil {
+		http.Error(w, flashMessage(r, err), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(days)
+}
+
 // Roster returns the class list as JSON for the attendance and results forms.
 func (h *TeacherHandler) Roster(w http.ResponseWriter, r *http.Request) {
 	roster, err := h.teachers.Roster(middleware.UserID(r.Context()), formInt(r, "course_id"), r.URL.Query().Get("date"))

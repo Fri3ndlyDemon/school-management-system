@@ -136,7 +136,49 @@ func (s *TeacherService) MarkAttendance(teacherID, courseID int, dateStr string,
 			return 0, userErr("Attendance must be Present or Absent.")
 		}
 	}
-	return s.repo.SaveAttendance(courseID, date, statuses)
+	saved, newlyAbsent, err := s.repo.SaveAttendance(courseID, date, statuses)
+	if err != nil {
+		return 0, err
+	}
+	if len(newlyAbsent) > 0 {
+		s.notifyAbsences(courseID, dateStr, newlyAbsent)
+	}
+	return saved, nil
+}
+
+// notifyAbsences tells students they were marked absent, and warns them when their attendance
+// in the course has dropped below the limit. The warning is sent at most once a week per course.
+// A failure here is only logged: the attendance itself is already saved.
+func (s *TeacherService) notifyAbsences(courseID int, dateStr string, studentIDs []int) {
+	code, _ := s.repo.CourseCode(courseID)
+	for _, id := range studentIDs {
+		if err := s.notifier.Notify(id, fmt.Sprintf("You were marked absent in %s on %s.", code, dateStr)); err != nil {
+			log.Printf("absence notification failed: %v", err)
+		}
+
+		present, total, err := s.repo.CourseAttendance(courseID, id)
+		if err != nil || total == 0 {
+			continue
+		}
+		pct := float64(present) / float64(total) * 100
+		if !models.IsLowAttendance(pct, total) {
+			continue
+		}
+		prefix := fmt.Sprintf("Low attendance in %s:", code)
+		msg := fmt.Sprintf("%s you have attended %.0f%% of classes (%d of %d), below the %.0f%% limit. Please speak to your teacher.",
+			prefix, pct, present, total, models.LowAttendancePercent)
+		if err := s.notifier.NotifyOnceWithin(id, prefix, msg, 7); err != nil {
+			log.Printf("low attendance warning failed: %v", err)
+		}
+	}
+}
+
+// AttendanceDates lists the days with saved attendance so a teacher can reopen and correct any of them.
+func (s *TeacherService) AttendanceDates(teacherID, courseID int) ([]models.AttendanceDay, error) {
+	if err := s.requireCourseAccess(teacherID, courseID, ""); err != nil {
+		return nil, err
+	}
+	return s.repo.AttendanceDates(courseID, 60)
 }
 
 // letterGrade is the one place that decides how a percentage becomes a grade; adjust it to your school's scale.

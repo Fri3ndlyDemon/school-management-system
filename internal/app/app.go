@@ -169,6 +169,7 @@ func New(db *sql.DB, cfg *config.Config, opt Options) (*App, error) {
 	mux.Handle("GET /teacher/assignments/{id}/submissions", guard(submissionHandler.Review, "teacher"))
 	mux.Handle("POST /api/teacher/submissions/grade", guard(submissionHandler.Grade, "teacher"))
 	mux.Handle("POST /api/teacher/attendance", guard(teacherHandler.HandleMarkAttendance, "teacher"))
+	mux.Handle("GET /api/teacher/attendance/dates", guard(teacherHandler.AttendanceDates, "teacher"))
 	mux.Handle("POST /api/teacher/results", guard(teacherHandler.HandleAddResult, "teacher"))
 	mux.Handle("POST /api/teacher/resources", guard(resourceHandler.Add, "teacher"))
 	mux.Handle("POST /api/teacher/resources/delete", guard(resourceHandler.Delete, "teacher"))
