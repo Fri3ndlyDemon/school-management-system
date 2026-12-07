@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Exams - School Management System</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header class="topnav">
+        <div class="brand">SMS Portal <span class="role-badge">{{.Role}}</span></div>
+        <nav class="topnav-links">
+            <a href="/dashboard">Back to Dashboard</a>
+            <a href="/exams" class="active">Online Exams</a>
+            <form action="/logout" method="POST" class="inline-form">
+                <button type="submit" class="logout-btn">Log Out</button>
+            </form>
+        </nav>
+    </header>
+
+    <main class="main-container">
+        <h2>Online Exams</h2>
+
+        {{if .OK}}<div class="alert success">{{.OK}}</div>{{end}}
+        {{if .Err}}<div class="alert error">{{.Err}}</div>{{end}}
+
+        <section class="tab-content active">
+            <form action="/exams" method="GET" class="report-form">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="filter-course">Filter by Course</label>
+                        <select id="filter-course" name="course_id">
+                            <option value="0">All Enrolled Courses</option>
+                            {{range .Courses}}
+                                <option value="{{.ID}}"{{if eq .ID $.SelectedCourse}} selected{{end}}>{{.Code}} - {{.Title}}</option>
+                            {{end}}
+                        </select>
+                    </div>
+                    <div class="form-group" style="display:flex; align-items:flex-end;">
+                        <button type="submit">Show Exams</button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Course</th>
+                            <th>Exam</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Marks</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {{range .Exams}}
+                        <tr>
+                            <td>{{.CourseCode}}</td>
+                            <td>{{.Title}}</td>
+                            <td>{{.StartsAtDisplay}}</td>
+                            <td>{{.EndsAtDisplay}}</td>
+                            <td>{{printf "%g" .TotalMarks}}</td>
+                            <td>
+                                {{if eq .AttemptStatus "graded"}}
+                                    <span class="tag ok">Graded: {{if .AttemptScoreDisplay}}{{.AttemptScoreDisplay}}{{else}}0{{end}} / {{printf "%g" .TotalMarks}}</span>
+                                {{else if eq .AttemptStatus "submitted"}}
+                                    <span class="tag">Submitted (Awaiting Review)</span>
+                                {{else if eq .State "live"}}
+                                    <span class="tag ok">Open Now</span>
+                                {{else if eq .State "upcoming"}}
+                                    <span class="tag">Upcoming</span>
+                                {{else}}
+                                    <span class="tag off">Closed</span>
+                                {{end}}
+                            </td>
+                            <td class="nowrap">
+                                {{if or (eq .AttemptStatus "submitted") (eq .AttemptStatus "graded")}}
+                                    <span class="muted">Completed</span>
+                                {{else if eq .State "live"}}
+                                    <a class="button-link small" href="/exams/{{.ID}}/take">Join Exam</a>
+                                {{else if eq .State "upcoming"}}
+                                    <span class="muted">Starts at {{.StartsAtDisplay}}</span>
+                                {{else}}
+                                    <span class="muted">Responses Closed</span>
+                                {{end}}
+                            </td>
+                        </tr>
+                    {{else}}
+                        <tr><td colspan="7" class="muted">No online exams found for the selected course.</td></tr>
+                    {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

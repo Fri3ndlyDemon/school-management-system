@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Exam.Title}} - Online Exam</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="exam-sticky-bar">
+        <div>
+            <strong>{{.Exam.CourseCode}}: {{.Exam.Title}}</strong>
+            <span class="role-badge">{{printf "%g" .Exam.TotalMarks}} Marks</span>
+        </div>
+        <div>
+            <span>Time Remaining: </span>
+            <span id="exam-timer" class="exam-timer" data-ends-at-ms="{{.EndsAtMs}}">--:--</span>
+        </div>
+    </div>
+
+    <main class="main-container">
+        {{if .OK}}<div class="alert success">{{.OK}}</div>{{end}}
+        {{if .Err}}<div class="alert error">{{.Err}}</div>{{end}}
+
+        {{if ne .Attempt.Status "in_progress"}}
+            <div class="alert success">
+                This exam panel is closed. Your response has been recorded{{if .Attempt.AutoSubmitted}} (auto-submitted when time ended){{end}}.
+            </div>
+            <p><a class="button-link" href="/exams">Return to Exams</a></p>
+        {{else}}
+            <div id="exam-closed-banner" class="alert error" hidden>
+                Time has expired. Submitting your responses automatically...
+            </div>
+
+            <form id="exam-take-form" action="/api/student/exams/{{.Exam.ID}}/submit" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="auto_submit" value="0">
+
+                {{range $idx, $q := .Questions}}
+                    <article class="sub-card">
+                        <div class="message-meta">
+                            <strong>Question {{$idx | printf "%d"}}</strong>
+                            <span class="tag">{{printf "%g" $q.Marks}} marks</span>
+                        </div>
+                        <p class="message-body">{{$q.Prompt}}</p>
+
+                        {{if eq $q.Kind "mcq"}}
+                            <div class="mcq-options">
+                                {{range $q.Options}}
+                                    <label class="mcq-option-row">
+                                        <input type="radio" name="mcq_{{$q.ID}}" value="{{.ID}}">
+                                        <span>{{.Text}}</span>
+                                    </label>
+                                {{end}}
+                            </div>
+                        {{else}}
+                            <div class="form-group">
+                                <label for="desc_{{$q.ID}}">Written Answer</label>
+                                <textarea id="desc_{{$q.ID}}" name="desc_{{$q.ID}}" rows="5" maxlength="10000" placeholder="Type your answer here..."></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="work_{{$q.ID}}">Upload Image Showing Work (optional, PNG/JPG/WEBP)</label>
+                                <input type="file" id="work_{{$q.ID}}" name="work_{{$q.ID}}" accept="image/png,image/jpeg,image/webp">
+                            </div>
+                        {{end}}
+                    </article>
+                {{end}}
+
+                <button type="submit" id="exam-submit-btn">Submit Exam</button>
+            </form>
+        {{end}}
+    </main>
+
+    <script src="/static/js/exam.js"></script>
+</body>
+</html>

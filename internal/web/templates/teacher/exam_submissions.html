@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Exam Submissions - School Management System</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header class="topnav">
+        <div class="brand">SMS Portal <span class="role-badge">{{.Role}}</span></div>
+        <nav class="topnav-links">
+            <a href="/teacher/exams">Back to Online Exams</a>
+            <form action="/logout" method="POST" class="inline-form">
+                <button type="submit" class="logout-btn">Log Out</button>
+            </form>
+        </nav>
+    </header>
+
+    <main class="main-container">
+        <h2>{{.Exam.CourseCode}}: {{.Exam.Title}}</h2>
+        <p class="on-dark">Total Marks: {{printf "%g" .Exam.TotalMarks}} &middot; Window: {{.Exam.StartsAtDisplay}} to {{.Exam.EndsAtDisplay}}</p>
+
+        {{if .OK}}<div class="alert success">{{.OK}}</div>{{end}}
+        {{if .Err}}<div class="alert error">{{.Err}}</div>{{end}}
+
+        {{range .Rows}}
+            {{$attemptID := .AttemptID}}
+            <article class="sub-card">
+                <div class="message-meta">
+                    <strong>{{.StudentName}}</strong>
+                    <span class="muted">({{.StudentEmail}})</span>
+                    <span class="tag">Submitted {{.SubmittedAt}}{{if .AutoSubmitted}} (auto-submitted){{end}}</span>
+                    {{if eq .Status "graded"}}
+                        <span class="tag ok">Graded: {{if .ScoreDisplay}}{{.ScoreDisplay}}{{else}}0.00{{end}} / {{printf "%g" $.Exam.TotalMarks}}</span>
+                    {{else}}
+                        <span class="tag off">Needs Grading</span>
+                    {{end}}
+                </div>
+
+                <form action="/api/teacher/exams/grade" method="POST">
+                    <input type="hidden" name="attempt_id" value="{{.AttemptID}}">
+
+                    {{range .Answers}}
+                        <div class="question-review-box">
+                            <p><strong>Q{{.Position}} ({{printf "%g" .MaxMarks}} marks):</strong> {{.Prompt}}</p>
+                            {{if eq .Kind "mcq"}}
+                                <p>
+                                    Selected: <strong>{{if .SelectedText}}{{.SelectedText}}{{else}}No answer{{end}}</strong>
+                                    {{if .IsCorrect}}<span class="tag ok">Correct (+{{printf "%g" .MaxMarks}})</span>
+                                    {{else}}<span class="tag off">Incorrect (Correct: {{.CorrectText}})</span>{{end}}
+                                </p>
+                            {{else}}
+                                {{if .TextAnswer}}
+                                    <div class="message-body">{{.TextAnswer}}</div>
+                                {{else}}
+                                    <p class="muted">No written text submitted.</p>
+                                {{end}}
+                                {{if .WorkStoredName}}
+                                    <p>
+                                        <a href="/exams/{{$attemptID}}/questions/{{.QuestionID}}/work" target="_blank" rel="noopener noreferrer">
+                                            View Attached Work ({{.WorkOriginalName}})
+                                        </a>
+                                    </p>
+                                {{end}}
+                                <div class="form-group">
+                                    <label>Marks for Q{{.Position}} (0 – {{printf "%g" .MaxMarks}})
+                                        <input type="number" name="marks_{{.QuestionID}}" min="0" max="{{printf "%g" .MaxMarks}}" step="0.01"
+                                               value="{{if .AwardedMarks}}{{printf "%g" .AwardedMarks}}{{end}}" required>
+                                    </label>
+                                </div>
+                            {{end}}
+                        </div>
+                    {{end}}
+
+                    <div class="grade-form">
+                        <label class="grow">Overall Feedback (optional)
+                            <textarea name="feedback" rows="2" maxlength="2000">{{.Feedback}}</textarea>
+                        </label>
+                        <button type="submit" class="small">Save Marks &amp; Notify Student</button>
+                    </div>
+                </form>
+            </article>
+        {{else}}
+            <p class="on-dark">No student submissions recorded yet.</p>
+        {{end}}
+    </main>
+</body>
+</html>
