@@ -10,5 +10,6 @@ type ExamResult struct {
 	Score      float64   `json:"score"`
 	MaxScore   float64   `json:"max_score"`
 	Grade      string    `json:"grade"`
+	GPA        float64   `json:"gpa"`
 	CreatedAt  time.Time `json:"created_at"`
 }

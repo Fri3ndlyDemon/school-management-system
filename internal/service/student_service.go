@@ -23,6 +23,8 @@ type StudentDashboard struct {
 	Total         int
 	AttendancePct float64
 	Results       []models.ExamResult
+	ResultGPAs    []float64
+	AverageGPA    float64
 	Assignments   []models.AssignmentRow
 }
 
@@ -54,6 +56,14 @@ func (s *StudentService) Dashboard(studentID int) (*StudentDashboard, error) {
 	}
 	if d.Results, err = s.repo.ExamResults(studentID); err != nil {
 		return nil, err
+	}
+	if len(d.Results) > 0 {
+		grades := make([]string, len(d.Results))
+		for i := range d.Results {
+			d.Results[i].GPA = gradePoint(d.Results[i].Grade)
+			grades[i] = d.Results[i].Grade
+		}
+		d.AverageGPA = averageGPA(grades)
 	}
 	if d.Assignments, err = s.repo.Assignments(studentID); err != nil {
 		return nil, err

@@ -181,19 +181,67 @@ func (s *TeacherService) AttendanceDates(teacherID, courseID int) ([]models.Atte
 	return s.repo.AttendanceDates(courseID, 60)
 }
 
-// letterGrade is the one place that decides how a percentage becomes a grade; adjust it to your school's scale.
+// letterGrade returns the letter grade for a percentage score.
 func letterGrade(percent float64) string {
 	switch {
-	case percent >= 90:
-		return "A"
 	case percent >= 80:
-		return "B"
+		return "A+"
+	case percent >= 75:
+		return "A"
 	case percent >= 70:
-		return "C"
+		return "A-"
+	case percent >= 65:
+		return "B+"
 	case percent >= 60:
+		return "B"
+	case percent >= 55:
+		return "B-"
+	case percent >= 50:
+		return "C+"
+	case percent >= 45:
+		return "C"
+	case percent >= 40:
 		return "D"
 	}
 	return "F"
+}
+
+// gradePoint converts a letter grade to a GPA point value.
+func gradePoint(grade string) float64 {
+	switch strings.TrimSpace(grade) {
+	case "A+":
+		return 4.00
+	case "A":
+		return 3.75
+	case "A-":
+		return 3.50
+	case "B+":
+		return 3.25
+	case "B":
+		return 3.00
+	case "B-":
+		return 2.75
+	case "C+":
+		return 2.50
+	case "C":
+		return 2.25
+	case "D":
+		return 2.00
+	default:
+		return 0.00
+	}
+}
+
+// averageGPA returns the average GPA for a list of letter grades, or 4.00 if the list is empty.
+func averageGPA(grades []string) float64 {
+	if len(grades) == 0 {
+		return 4.00
+	}
+	var total float64
+	for _, g := range grades {
+		total += gradePoint(g)
+	}
+	return total / float64(len(grades))
 }
 
 func (s *TeacherService) AddExamResult(teacherID, courseID, studentID int, title string, score, max float64) error {
