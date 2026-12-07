@@ -10,15 +10,18 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
-// Renderer parses every template once at startup. Pages are rendered into a buffer first,
+// Renderer parses all HTML templates and renders pages into a buffer first,
 // so a template error never produces a half-written page.
 type Renderer struct {
-	t *template.Template
+	dir string
+	mu  sync.RWMutex
+	t   *template.Template
 }
 
-func NewRenderer(dir string) (*Renderer, error) {
+func parseTemplates(dir string) (*template.Template, error) {
 	var files []string
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -32,8 +35,9 @@ func NewRenderer(dir string) (*Renderer, error) {
 	if err != nil {
 		return nil, err
 	}
-	// each file is registered under its path relative to dir (for example "student/channels.html"),
-	// so two files with the same base name can never overwrite each other
+
+	// Each file is registered under its path relative to dir (for example "student/channels.html"),
+	// so two files with the same base name can never overwrite each other.
 	t := template.New("")
 	for _, f := range files {
 		body, err := os.ReadFile(f)
@@ -48,16 +52,42 @@ func NewRenderer(dir string) (*Renderer, error) {
 			return nil, fmt.Errorf("%s: %w", rel, err)
 		}
 	}
-	return &Renderer{t: t}, nil
+	return t, nil
+}
+
+func NewRenderer(dir string) (*Renderer, error) {
+	t, err := parseTemplates(dir)
+	if err != nil {
+		return nil, err
+	}
+	return &Renderer{
+		dir: dir,
+		t:   t,
+	}, nil
 }
 
 func (r *Renderer) Render(w http.ResponseWriter, name string, data any) {
+	r.mu.Lock()
+	tmpl, err := parseTemplates(r.dir)
+	if err == nil {
+		r.t = tmpl
+	}
+	t := r.t
+	r.mu.Unlock()
+
+	if err != nil {
+		log.Printf("template reload failed: %v", err)
+		http.Error(w, "Something went wrong while rendering this page.", http.StatusInternalServerError)
+		return
+	}
+
 	var buf bytes.Buffer
-	if err := r.t.ExecuteTemplate(&buf, name, data); err != nil {
+	if err := t.ExecuteTemplate(&buf, name, data); err != nil {
 		log.Printf("template %s failed: %v", name, err)
 		http.Error(w, "Something went wrong while rendering this page.", http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	buf.WriteTo(w)
 }
