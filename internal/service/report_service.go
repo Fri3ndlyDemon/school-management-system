@@ -98,3 +98,14 @@ func (s *ReportService) Student(studentID int, from, to string) (*models.Attenda
 	}
 	return &models.AttendanceReport{Title: name, From: f.Format(dateLayout), To: t.Format(dateLayout), Rows: rows}, nil
 }
+
+// LowAttendance lists the students below the attendance limit: everyone for an admin, only own courses for a teacher.
+func (s *ReportService) LowAttendance(userID int, role string) ([]models.AttendanceReportRow, error) {
+	switch role {
+	case "admin":
+		return s.repo.LowAttendance(0)
+	case "teacher":
+		return s.repo.LowAttendance(userID)
+	}
+	return nil, ErrNotFound
+}

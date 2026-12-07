@@ -1,5 +1,7 @@
 {{define "teacher-reports"}}
-<h3>Attendance Report</h3>
+{{template "low-attendance" .}}
+
+<h3 class="section-gap">Attendance Report</h3>
 <form action="/dashboard" method="GET" class="report-form">
     <input type="hidden" name="tab" value="reports">
     <div class="form-row">

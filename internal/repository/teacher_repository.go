@@ -2,6 +2,7 @@ package repository
 
 import (
 	"database/sql"
+	"errors"
 	"time"
 
 	"school-management-system/internal/models"
@@ -111,15 +112,24 @@ func (r *TeacherRepository) ListAssignments(teacherID int) ([]models.AssignmentR
 }
 
 // SaveAttendance upserts one row per student, skipping students who are not enrolled in the course.
-func (r *TeacherRepository) SaveAttendance(courseID int, date time.Time, statuses map[int]string) (int, error) {
+// It also returns the students whose status just became Absent (new record, or changed from Present).
+func (r *TeacherRepository) SaveAttendance(courseID int, date time.Time, statuses map[int]string) (int, []int, error) {
 	tx, err := r.db.Begin()
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	defer tx.Rollback()
 
 	saved := 0
+	var newlyAbsent []int
 	for studentID, status := range statuses {
+		var prev sql.NullString
+		err := tx.QueryRow(`SELECT status FROM attendance WHERE course_id = $1 AND student_id = $2 AND date = $3::date`,
+			courseID, studentID, date).Scan(&prev)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return 0, nil, err
+		}
+
 		res, err := tx.Exec(`
 			INSERT INTO attendance (course_id, student_id, date, status)
 			SELECT $1::int, $2::int, $3::date, $4::text
@@ -127,12 +137,50 @@ func (r *TeacherRepository) SaveAttendance(courseID int, date time.Time, statuse
 			ON CONFLICT (course_id, student_id, date) DO UPDATE SET status = EXCLUDED.status`,
 			courseID, studentID, date, status)
 		if err != nil {
-			return 0, err
+			return 0, nil, err
 		}
 		n, _ := res.RowsAffected()
 		saved += int(n)
+		if n > 0 && status == "Absent" && (!prev.Valid || prev.String != "Absent") {
+			newlyAbsent = append(newlyAbsent, studentID)
+		}
 	}
-	return saved, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, nil, err
+	}
+	return saved, newlyAbsent, nil
+}
+
+// AttendanceDates lists the days that have saved attendance for a course, newest first.
+func (r *TeacherRepository) AttendanceDates(courseID, limit int) ([]models.AttendanceDay, error) {
+	rows, err := r.db.Query(`
+		SELECT to_char(date, 'YYYY-MM-DD'),
+		       COUNT(*) FILTER (WHERE status = 'Present'),
+		       COUNT(*) FILTER (WHERE status = 'Absent')
+		FROM attendance WHERE course_id = $1
+		GROUP BY date ORDER BY date DESC LIMIT $2`, courseID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := []models.AttendanceDay{}
+	for rows.Next() {
+		var d models.AttendanceDay
+		if err := rows.Scan(&d.Date, &d.Present, &d.Absent); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// CourseAttendance returns how many classes a student attended out of those recorded for the course.
+func (r *TeacherRepository) CourseAttendance(courseID, studentID int) (present, total int, err error) {
+	err = r.db.QueryRow(`
+		SELECT COUNT(*) FILTER (WHERE status = 'Present'), COUNT(*)
+		FROM attendance WHERE course_id = $1 AND student_id = $2`, courseID, studentID).Scan(&present, &total)
+	return
 }
 
 func (r *TeacherRepository) SaveExamResult(courseID, studentID int, title string, score, max float64, grade string) (bool, error) {

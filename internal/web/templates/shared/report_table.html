@@ -4,9 +4,23 @@
 <table>
     <thead><tr><th>Name</th><th>Present</th><th>Absent</th><th>Recorded</th><th>Attendance</th></tr></thead>
     <tbody>
-    {{range .Rows}}<tr><td>{{.Name}}</td><td>{{.Present}}</td><td>{{.Absent}}</td><td>{{.Total}}</td><td>{{if .Total}}{{printf "%.1f" .Pct}}%{{else}}-{{end}}</td></tr>
+    {{range .Rows}}<tr{{if .Low}} class="low"{{end}}><td>{{.Name}}</td><td>{{.Present}}</td><td>{{.Absent}}</td><td>{{.Total}}</td><td>{{if .Total}}{{printf "%.1f" .Pct}}%{{else}}-{{end}}{{if .Low}} <span class="tag off">low</span>{{end}}</td></tr>
     {{else}}<tr><td colspan="5" class="muted">Nothing to show.</td></tr>{{end}}
     </tbody>
 </table>
 </div>
 {{end}}{{end}}
+
+{{define "low-attendance"}}
+<h3>Below the Attendance Limit</h3>
+<p class="hint">Students under {{printf "%.0f" .AttendanceLimit}}% with at least {{.AttendanceMinRecords}} recorded classes in a course (all recorded days).</p>
+<div class="table-wrap">
+<table>
+    <thead><tr><th>Student (course)</th><th>Present</th><th>Absent</th><th>Recorded</th><th>Attendance</th></tr></thead>
+    <tbody>
+    {{range .LowAttendance}}<tr class="low"><td>{{.Name}}</td><td>{{.Present}}</td><td>{{.Absent}}</td><td>{{.Total}}</td><td>{{printf "%.1f" .Pct}}%</td></tr>
+    {{else}}<tr><td colspan="5" class="muted">No student is below the limit.</td></tr>{{end}}
+    </tbody>
+</table>
+</div>
+{{end}}

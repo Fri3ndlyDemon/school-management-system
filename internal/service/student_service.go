@@ -18,6 +18,7 @@ type StudentDashboard struct {
 	Schedules     []models.ScheduleRow
 	Substitutions []models.ProxyDuty
 	Attendance    []models.AttendanceRow
+	ByCourse      []models.AttendanceReportRow
 	Present       int
 	Total         int
 	AttendancePct float64
@@ -40,6 +41,9 @@ func (s *StudentService) Dashboard(studentID int) (*StudentDashboard, error) {
 		return nil, err
 	}
 	if d.Attendance, err = s.repo.AttendanceRecords(studentID); err != nil {
+		return nil, err
+	}
+	if d.ByCourse, err = s.repo.AttendanceByCourse(studentID); err != nil {
 		return nil, err
 	}
 	if d.Present, d.Total, err = s.repo.AttendanceSummary(studentID); err != nil {

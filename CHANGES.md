@@ -36,6 +36,13 @@
 - Deployment: Dockerfile, docker-compose.yml, `scripts/backup.sh`.
 - Migration `006_admin_tools_submissions.sql`. Existing users stay active and are not forced to change their password.
 
+## Added in the third update (attendance)
+- Students: attendance per course (present, absent, recorded, percentage) and a banner when a course is below the limit.
+- Teachers: a list of previous days with saved attendance (click one to reopen and correct it).
+- Notifications: students are told when they are marked absent, and warned (once a week per course) when attendance drops below the limit.
+- Teachers and admins: "Below the Attendance Limit" list on the Reports tab; low rows are highlighted in reports.
+- No database migration needed.
+
 ## Files to delete from your repo
 - `internal/web/handler/student_handler.go`
 - `internal/web/static/attendance.js` (moved to `internal/web/static/js/attendance.js`)

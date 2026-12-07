@@ -54,10 +54,15 @@ type DashboardData struct {
 	// attendance reports (teacher and admin)
 	Report        *models.AttendanceReport
 	StudentReport *models.AttendanceReport
-	ReportFrom    string
-	ReportTo      string
-	ReportCourse  int
-	ReportStudent int
+	LowAttendance []models.AttendanceReportRow
+
+	// the attendance rule, so templates never hard-code the numbers
+	AttendanceLimit      float64
+	AttendanceMinRecords int
+	ReportFrom           string
+	ReportTo             string
+	ReportCourse         int
+	ReportStudent        int
 
 	// student
 	Student *service.StudentDashboard
@@ -81,6 +86,9 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 		OK:    clip(r.URL.Query().Get("ok"), 600),
 		Err:   clip(r.URL.Query().Get("err"), 600),
 		Today: time.Now().Format("2006-01-02"),
+
+		AttendanceLimit:      models.LowAttendancePercent,
+		AttendanceMinRecords: models.MinRecordsForWarning,
 	}
 
 	var failed bool
@@ -135,6 +143,8 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 		check(err)
 		data.Resources, err = h.resources.All()
 		check(err)
+		data.LowAttendance, err = h.reports.LowAttendance(uid, role)
+		check(err)
 		if data.ReportCourse > 0 {
 			data.Report, err = h.reports.Course(uid, role, data.ReportCourse, data.ReportFrom, data.ReportTo)
 			reportErr(err)
@@ -154,6 +164,8 @@ func (h *DashboardHandler) Render(w http.ResponseWriter, r *http.Request) {
 		data.MyAssignments, err = h.teachers.Assignments(uid)
 		check(err)
 		data.Resources, err = h.resources.ByUploader(uid)
+		check(err)
+		data.LowAttendance, err = h.reports.LowAttendance(uid, role)
 		check(err)
 		if data.ReportCourse > 0 {
 			data.Report, err = h.reports.Course(uid, role, data.ReportCourse, data.ReportFrom, data.ReportTo)

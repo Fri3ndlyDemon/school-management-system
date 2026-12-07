@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -461,6 +462,92 @@ func TestEndToEnd(t *testing.T) {
 		mustContain(t, b, "0.0", "absent student has 0%")
 		r = t1.get("/api/admin/reports/student.csv?student_id=1")
 		status(t, r, 403, "teacher on the admin report")
+	})
+
+	t.Run("absence notices, attendance history and low-attendance warnings", func(t *testing.T) {
+		count := func(userID int, like string) int {
+			return e.id(`SELECT COUNT(*) FROM notifications WHERE user_id = $1 AND message LIKE $2`, userID, like)
+		}
+		s1k, s2k := fmt.Sprintf("status_%d", id["s1"]), fmt.Sprintf("status_%d", id["s2"])
+		save := func(c *client, date string, kv ...string) {
+			t.Helper()
+			form := append([]string{"course_id", "1", "date", date}, kv...)
+			wantOK(t, c.post("/api/teacher/attendance", vals(form...)), "save attendance for "+date)
+		}
+
+		// student two was marked absent today earlier in this test, student one was present
+		if n := count(id["s2"], "You were marked absent in PHY101 on "+today+".%"); n != 1 {
+			t.Errorf("the absent student should have exactly one notice, got %d", n)
+		}
+		if n := count(id["s1"], "You were marked absent%"); n != 0 {
+			t.Errorf("a present student must not be told they were absent, got %d", n)
+		}
+
+		// saving the same marks again must not notify twice
+		save(t3, today, s1k, "Present", s2k, "Absent")
+		if n := count(id["s2"], "You were marked absent%"); n != 1 {
+			t.Errorf("re-saving must not notify again, got %d", n)
+		}
+		// Present -> Absent notifies, Absent -> Present does not
+		save(t3, today, s1k, "Absent")
+		if n := count(id["s1"], "You were marked absent%"); n != 1 {
+			t.Errorf("a change to absent should notify, got %d", n)
+		}
+		save(t3, today, s1k, "Present")
+		if n := count(id["s1"], "You were marked absent%"); n != 1 {
+			t.Errorf("changing back to present must not notify, got %d", n)
+		}
+
+		// browsing previous days
+		r := t1.get("/api/teacher/attendance/dates?course_id=1")
+		var days []map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&days); err != nil || len(days) != 1 {
+			t.Fatalf("expected one saved day, got %v (%v)", days, err)
+		}
+		r.Body.Close()
+		if days[0]["date"] != today || days[0]["present"].(float64) != 1 || days[0]["absent"].(float64) != 1 {
+			t.Errorf("unexpected day summary: %v", days[0])
+		}
+		status(t, t2.get("/api/teacher/attendance/dates?course_id=1"), 400, "unrelated teacher on the history")
+		status(t, s1.get("/api/teacher/attendance/dates?course_id=1"), 403, "student on the history")
+
+		// three earlier absences make four records at 0%, which crosses the limit
+		for i := 1; i <= 3; i++ {
+			save(t1, time.Now().AddDate(0, 0, -i).Format("2006-01-02"), s2k, "Absent")
+		}
+		if n := count(id["s2"], "Low attendance in PHY101:%"); n != 1 {
+			t.Errorf("one low-attendance warning expected, got %d", n)
+		}
+		// more absences within the week do not repeat the warning
+		save(t1, time.Now().AddDate(0, 0, -4).Format("2006-01-02"), s2k, "Absent")
+		if n := count(id["s2"], "Low attendance in PHY101:%"); n != 1 {
+			t.Errorf("the warning must not repeat within a week, got %d", n)
+		}
+		if n := count(id["s1"], "Low attendance%"); n != 0 {
+			t.Errorf("a student with good attendance must not be warned")
+		}
+
+		// what the student sees
+		page := body(s2.get("/dashboard"))
+		mustContain(t, page, "below the 75% limit", "student warning banner")
+		mustContain(t, page, "By course", "per-course table")
+		mustContain(t, page, `class="low"`, "low row highlighted")
+		mustNotContain(t, body(s1.get("/dashboard")), "below the 75% limit", "no banner for a student in good standing")
+
+		// what teachers and admins see
+		for name, c := range map[string]*client{"teacher": t1, "admin": admin} {
+			mustContain(t, body(c.get("/dashboard?tab=reports")), "Student Two (PHY101)", name+" low-attendance list")
+		}
+		mustNotContain(t, body(t2.get("/dashboard?tab=reports")), "Student Two (PHY101)", "another teacher must not see other courses' students")
+
+		// the history now lists every saved day
+		r = t1.get("/api/teacher/attendance/dates?course_id=1")
+		days = nil
+		json.NewDecoder(r.Body).Decode(&days)
+		r.Body.Close()
+		if len(days) != 5 {
+			t.Errorf("expected 5 saved days, got %d", len(days))
+		}
 	})
 
 	t.Run("assignments, submissions and grading", func(t *testing.T) {

@@ -83,3 +83,28 @@ func (r *ReportRepository) StudentReport(studentID int, from, to time.Time) (str
 	out, err := scanReportRows(rows)
 	return name, out, err
 }
+
+// LowAttendance lists students whose attendance in a course is below the limit.
+// teacherID 0 means every course (admin); otherwise only that teacher's courses.
+func (r *ReportRepository) LowAttendance(teacherID int) ([]models.AttendanceReportRow, error) {
+	rows, err := r.db.Query(`
+		SELECT u.name || ' (' || c.code || ')',
+		       COUNT(*) FILTER (WHERE a.status = 'Present'),
+		       COUNT(*) FILTER (WHERE a.status = 'Absent'),
+		       COUNT(*)
+		FROM attendance a
+		JOIN enrollments e ON e.student_id = a.student_id AND e.course_id = a.course_id
+		JOIN users u ON u.id = a.student_id
+		JOIN courses c ON c.id = a.course_id
+		WHERE $1::int = 0 OR c.teacher_id = $1::int
+		   OR EXISTS (SELECT 1 FROM schedules s WHERE s.course_id = c.id AND s.teacher_id = $1::int)
+		GROUP BY u.id, u.name, c.id, c.code
+		HAVING COUNT(*) >= $2
+		   AND COUNT(*) FILTER (WHERE a.status = 'Present') * 100.0 / COUNT(*) < $3
+		ORDER BY COUNT(*) FILTER (WHERE a.status = 'Present') * 1.0 / COUNT(*), u.name
+		LIMIT 100`, teacherID, models.MinRecordsForWarning, models.LowAttendancePercent)
+	if err != nil {
+		return nil, err
+	}
+	return scanReportRows(rows)
+}
